@@ -1,0 +1,540 @@
+{% extends 'base.html' %}
+
+{% block title %}PhishAware | Spot the Phish{% endblock %}
+
+{% block content %}
+<!-- ==========================================
+     MODULE 5 — SPOT THE PHISH
+     ========================================== -->
+
+{% macro spot_mock(sc) %}
+            {% if sc.scenario_type == 'Email' %}
+
+            <div class="spot-mock spot-email">
+                <div class="spot-row"><b>From:</b> {{ sc.sender }}</div>
+                {% if sc.subject %}
+                <div class="spot-row"><b>Subject:</b> {{ sc.subject }}</div>
+                {% endif %}
+                <div class="spot-body">{{ sc.body }}</div>
+            </div>
+
+            {% elif sc.scenario_type == 'SMS' %}
+
+            <div class="spot-mock spot-sms">
+                <div class="spot-sms-from">{{ sc.sender }}</div>
+                <div class="spot-sms-bubble">{{ sc.body }}</div>
+            </div>
+
+            {% else %}
+
+            <div class="spot-mock spot-login">
+                <div class="spot-browser-bar">🔒 {{ sc.sender }}</div>
+                <div class="spot-login-page">
+                    <div class="spot-body">{{ sc.body }}</div>
+                    <input type="text" placeholder="Email or username" disabled>
+                    <input type="password" placeholder="Password" disabled>
+                    <button type="button" disabled>Sign in</button>
+                </div>
+            </div>
+
+            {% endif %}
+{% endmacro %}
+
+{% macro scenario_fields(s=none) %}
+    <label>Title (shown to players)</label>
+    <input
+        type="text"
+        name="title"
+        maxlength="200"
+        placeholder="e.g. Parcel delivery fee"
+        value="{{ s.title if s else '' }}"
+        required
+    >
+
+    <label>Scenario Type</label>
+    <select name="scenario_type" required>
+        {% for t in ['Email', 'SMS', 'Login Page'] %}
+        <option value="{{ t }}" {% if s and s.scenario_type == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+    </select>
+
+    <label>From address / phone number / page URL</label>
+    <input
+        type="text"
+        name="sender"
+        maxlength="255"
+        placeholder="e.g. support@paypa1-security.com"
+        value="{{ s.sender if s else '' }}"
+        required
+    >
+
+    <label>Email subject <span class="optional-tag">(emails only)</span></label>
+    <input
+        type="text"
+        name="subject"
+        maxlength="255"
+        value="{{ s.subject if s and s.subject else '' }}"
+    >
+
+    <label>Message / page content</label>
+    <textarea name="body" rows="6" maxlength="5000" required>{{ s.body if s else '' }}</textarea>
+
+    <label>Correct answer</label>
+    <select name="verdict" required>
+        <option value="phishing" {% if s and s.is_phishing %}selected{% endif %}>Phishing</option>
+        <option value="legit" {% if s and not s.is_phishing %}selected{% endif %}>Legitimate</option>
+    </select>
+
+    <label>Red flags / explanation <span class="optional-tag">(one point per line)</span></label>
+    <textarea name="red_flags" rows="5" maxlength="3000" required>{{ s.red_flags if s else '' }}</textarea>
+{% endmacro %}
+
+<section class="panel dashboard-section" id="spot-the-phish">
+
+    <div class="panel-heading">
+        <h3>
+            <span class="green">🎣</span>
+            Spot the Phish
+        </h3>
+    </div>
+
+    <p class="subtle spot-intro">
+        Read each fake email, text message or login page and decide:
+        is it phishing or legitimate? You will see the red flags
+        explained after every answer.
+    </p>
+
+    <!-- ADMIN: ADD SCENARIO -->
+    {% if current_user.is_authenticated and current_user.is_admin %}
+    <details class="community-create-toggle spot-admin-toggle">
+        <summary>＋ Add Scenario</summary>
+
+        <div class="community-publish">
+            <form
+                method="POST"
+                action="{{ url_for('add_spot_scenario') }}"
+                class="community-post-form"
+            >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                {{ scenario_fields() }}
+
+                <button type="submit" class="community-publish-btn">
+                    + Publish Scenario
+                </button>
+            </form>
+        </div>
+    </details>
+    {% endif %}
+
+    <!-- PERSONAL ACCURACY -->
+    {% if current_user.is_authenticated %}
+    <div class="spot-stats">
+        <div class="spot-stat">
+            <strong>{{ spot_stats.total }}</strong>
+            <span>Answered</span>
+        </div>
+        <div class="spot-stat">
+            <strong>{{ spot_stats.correct }}</strong>
+            <span>Correct</span>
+        </div>
+        <div class="spot-stat">
+            <strong>{{ spot_stats.accuracy }}%</strong>
+            <span>Accuracy</span>
+        </div>
+    </div>
+    {% else %}
+    <p class="subtle spot-login-note">
+        <a href="{{ url_for('login') }}">Login</a> or
+        <a href="{{ url_for('register') }}">Sign Up</a>
+        to save your answers and track your accuracy.
+    </p>
+    {% endif %}
+
+    <!-- DAILY CHALLENGE -->
+    <div class="daily-panel" id="spot-daily">
+
+        <div class="daily-head">
+            <h4>📅 Daily Challenge — {{ spot_daily.date_label if spot_daily.enabled else 'Today' }}</h4>
+
+            {% if current_user.is_authenticated %}
+            <div class="daily-streak">
+                🔥 <strong id="daily-streak-now">{{ spot_daily.streak or 0 }}</strong>
+                day streak
+                <span class="subtle">(best <span id="daily-best">{{ spot_daily.best or 0 }}</span>)</span>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if spot_daily.enabled %}
+
+        <p class="subtle">
+            Everyone gets the same {{ spot_daily.total }} scenarios today.
+            You have one answer per scenario, with no retries. Finish them
+            all to extend your streak. A new set unlocks every day at
+            midnight (UTC+8).
+        </p>
+
+        {% if current_user.is_authenticated %}
+
+        <div class="daily-progress">
+            <div class="daily-progress-bar">
+                <div
+                    id="daily-bar"
+                    class="daily-progress-fill"
+                    style="width: {{ (spot_daily.answered * 100 / spot_daily.total)|round|int }}%"
+                ></div>
+            </div>
+            <span>
+                <b id="daily-answered">{{ spot_daily.answered }}</b> /
+                {{ spot_daily.total }} answered
+            </span>
+        </div>
+
+        <div
+            id="daily-complete"
+            class="daily-complete"
+            {% if not spot_daily.completed %}hidden{% endif %}
+        >
+            🎉 Challenge complete! Today's score:
+            <b id="daily-score">{{ spot_daily.correct }}</b> / {{ spot_daily.total }}.
+            Come back tomorrow to keep your streak going.
+        </div>
+
+        <div class="spot-list daily-list">
+
+            {% for sc in spot_daily.scenarios %}
+
+            <article
+                class="spot-card daily-card {% if sc.answered %}{{ 'answered-right' if sc.is_correct else 'answered-wrong' }}{% endif %}"
+                data-answer-url="{{ url_for('answer_daily_scenario', scenario_id=sc.scenario_id) }}"
+            >
+
+                <div class="spot-card-top">
+                    <span class="spot-type">
+                        {% if sc.scenario_type == 'Email' %}✉{% elif sc.scenario_type == 'SMS' %}💬{% else %}🌐{% endif %}
+                        {{ sc.scenario_type }}
+                    </span>
+                    <span class="spot-card-number">Challenge {{ loop.index }} of {{ spot_daily.total }}</span>
+                </div>
+
+                <h4 class="spot-title">{{ sc.title }}</h4>
+
+                {{ spot_mock(sc) }}
+
+                <div class="spot-choices">
+                    <button
+                        type="button"
+                        class="spot-choice spot-choice-phish {% if sc.answered and sc.user_answer %}picked{% endif %}"
+                        data-answer="phishing"
+                        {% if sc.answered %}disabled{% endif %}
+                    >🎣 It's Phishing</button>
+                    <button
+                        type="button"
+                        class="spot-choice spot-choice-legit {% if sc.answered and not sc.user_answer %}picked{% endif %}"
+                        data-answer="legit"
+                        {% if sc.answered %}disabled{% endif %}
+                    >✅ It's Legitimate</button>
+                </div>
+
+                <div class="spot-result" {% if not sc.answered %}hidden{% endif %}>
+                    <div class="spot-verdict {{ 'good' if sc.is_correct else 'bad' }}">
+                        {% if sc.answered %}
+                        {{ '✓ Correct! ' if sc.is_correct else '✗ Not quite. ' }}{{ 'This was a phishing attempt.' if sc.is_phishing else 'This one was legitimate.' }}
+                        {% endif %}
+                    </div>
+                    <ul class="spot-flags">
+                        {% for flag in sc.flags %}
+                        <li>{{ flag }}</li>
+                        {% endfor %}
+                    </ul>
+                    <p class="spot-saved subtle">{% if sc.answered %}Answer locked in for today.{% endif %}</p>
+                </div>
+
+            </article>
+
+            {% endfor %}
+
+        </div>
+
+        {% else %}
+
+        <p class="subtle">
+            <a href="{{ url_for('login') }}">Login</a> or
+            <a href="{{ url_for('register') }}">Sign Up</a>
+            to play the daily challenge and build your streak.
+        </p>
+
+        {% endif %}
+
+        {% else %}
+
+        <p class="subtle">
+            The daily challenge starts as soon as an administrator adds scenarios.
+        </p>
+
+        {% endif %}
+
+        <!-- LEADERBOARD -->
+        <div class="leaderboard">
+            <h4>🏆 Top 10 — Longest Active Streaks</h4>
+
+            {% if spot_leaderboard %}
+            <div class="spot-history-table-wrap">
+                <table class="spot-history-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Player</th>
+                            <th>🔥 Streak</th>
+                            <th>Total correct</th>
+                            <th>Today</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in spot_leaderboard %}
+                        <tr {% if row.is_me %}class="leaderboard-me"{% endif %}>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ row.username }}{% if row.is_me %} (you){% endif %}</td>
+                            <td>{{ row.streak }} day{{ '' if row.streak == 1 else 's' }}</td>
+                            <td>{{ row.total_correct }}</td>
+                            <td>{{ row.today_score or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="subtle">
+                Ranked by current streak, then total correct answers. Finish
+                today's challenge to keep your streak alive.
+            </p>
+            {% else %}
+            <p class="community-no-comments">
+                No active streaks yet. Be the first to finish today's challenge!
+            </p>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- PRACTICE MODE (hidden until the button is clicked) -->
+    <details class="practice-toggle" id="spot-practice">
+        <summary>🎯 Practice Mode — click to show</summary>
+
+        <p class="subtle spot-practice-note">
+            Free play — retry any scenario as often as you like. Practice does
+            not affect your streak or the leaderboard.
+        </p>
+
+    <!-- SCENARIOS -->
+    {% if spot_scenarios %}
+
+    <div class="spot-list">
+
+        {% for sc in spot_scenarios %}
+
+        <article
+            class="spot-card"
+            data-answer-url="{{ url_for('answer_spot_scenario', scenario_id=sc.scenario_id) }}"
+        >
+
+            <div class="spot-card-top">
+                <span class="spot-type">
+                    {% if sc.scenario_type == 'Email' %}✉{% elif sc.scenario_type == 'SMS' %}💬{% else %}🌐{% endif %}
+                    {{ sc.scenario_type }}
+                </span>
+
+                <span class="spot-card-number">Scenario {{ loop.index }}</span>
+
+                {% if current_user.is_authenticated and spot_last.get(sc.scenario_id) is not none %}
+                <span class="spot-last {% if spot_last.get(sc.scenario_id) %}right{% else %}wrong{% endif %}">
+                    Last try: {{ '✓ correct' if spot_last.get(sc.scenario_id) else '✗ missed' }}
+                </span>
+                {% endif %}
+            </div>
+
+            <h4 class="spot-title">{{ sc.title }}</h4>
+
+            {{ spot_mock(sc) }}
+
+            <!-- Player controls -->
+            <div class="spot-choices">
+                <button type="button" class="spot-choice spot-choice-phish" data-answer="phishing">
+                    🎣 It's Phishing
+                </button>
+                <button type="button" class="spot-choice spot-choice-legit" data-answer="legit">
+                    ✅ It's Legitimate
+                </button>
+            </div>
+
+            <!-- Filled in by JavaScript after the player answers -->
+            <div class="spot-result" hidden>
+                <div class="spot-verdict"></div>
+                <ul class="spot-flags"></ul>
+                <p class="spot-saved subtle"></p>
+                <button type="button" class="spot-retry">↺ Try again</button>
+            </div>
+
+            <!-- ADMIN: answer key, edit and delete -->
+            {% if current_user.is_authenticated and current_user.is_admin %}
+            <div class="spot-admin">
+
+                <div class="spot-key">
+                    Answer key:
+                    <b class="{{ 'bad' if sc.is_phishing else 'good' }}">
+                        {{ 'Phishing' if sc.is_phishing else 'Legitimate' }}
+                    </b>
+                </div>
+
+                <details class="community-edit-details">
+                    <summary class="community-edit-toggle">✎ Edit Scenario</summary>
+
+                    <form
+                        method="POST"
+                        action="{{ url_for('edit_spot_scenario', scenario_id=sc.scenario_id) }}"
+                        class="community-post-form community-edit-form"
+                    >
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        {{ scenario_fields(sc) }}
+
+                        <button type="submit" class="community-publish-btn">
+                            ✓ Save Changes
+                        </button>
+                    </form>
+                </details>
+
+                <form
+                    method="POST"
+                    action="{{ url_for('delete_spot_scenario', scenario_id=sc.scenario_id) }}"
+                    class="inline-delete-form"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <button type="button" class="community-delete-btn spot-delete-trigger">
+                        🗑 Delete Scenario
+                    </button>
+                </form>
+
+            </div>
+            {% endif %}
+
+        </article>
+
+        {% endfor %}
+
+    </div>
+
+    {% else %}
+
+    <p class="community-posts-empty">
+        No scenarios yet.
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        Add the first one above.
+        {% else %}
+        An administrator will add some soon.
+        {% endif %}
+    </p>
+
+    {% endif %}
+
+    </details>
+
+    <!-- MY HISTORY -->
+    {% if current_user.is_authenticated %}
+    <div class="spot-history">
+
+        <div class="spot-history-head">
+            <h4>🕒 My Answer History</h4>
+
+            {% if spot_history %}
+            <form
+                method="POST"
+                action="{{ url_for('clear_spot_history') }}"
+                class="spot-clear-form"
+            >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <button type="button" class="community-delete-btn spot-clear-trigger">
+                    🗑 Clear My History
+                </button>
+            </form>
+            {% endif %}
+        </div>
+
+        {% if spot_history %}
+        <div class="spot-history-table-wrap">
+            <table class="spot-history-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Scenario</th>
+                        <th>Your answer</th>
+                        <th>Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in spot_history %}
+                    <tr>
+                        <td>{{ row.answered_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+                        <td>{{ row.title }} <small>({{ row.scenario_type }})</small></td>
+                        <td>{{ 'Phishing' if row.user_answer else 'Legitimate' }}</td>
+                        <td class="{{ 'good' if row.is_correct else 'bad' }}">
+                            {{ '✓ Correct' if row.is_correct else '✗ Wrong' }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="subtle">Showing your 20 most recent answers.</p>
+        {% else %}
+        <p class="community-no-comments">
+            No answers yet. Try a scenario above!
+        </p>
+        {% endif %}
+
+    </div>
+    {% endif %}
+
+</section>
+
+
+
+
+
+{% endblock %}
+
+{% block dialogs %}
+<!-- MODULE 5 — SPOT THE PHISH: DELETE SCENARIO -->
+<dialog id="spot-delete-dialog" class="threat-delete-dialog">
+    <div class="delete-dialog-content">
+        <h3>⚠ Delete Scenario?</h3>
+        <p>
+            This permanently deletes the scenario and every user's
+            saved answers for it.
+        </p>
+        <p class="delete-warning">This action cannot be undone.</p>
+        <div class="delete-dialog-actions">
+            <button type="button" id="cancel-spot-delete">Cancel</button>
+            <button type="button" id="confirm-spot-delete">🗑 Delete Scenario</button>
+        </div>
+    </div>
+</dialog>
+
+<!-- MODULE 5 — SPOT THE PHISH: CLEAR HISTORY -->
+<dialog id="spot-clear-dialog" class="threat-delete-dialog">
+    <div class="delete-dialog-content">
+        <h3>⚠ Clear Your History?</h3>
+        <p>
+            This deletes all of your saved Spot the Phish answers and
+            resets your accuracy.
+        </p>
+        <p class="delete-warning">This action cannot be undone.</p>
+        <div class="delete-dialog-actions">
+            <button type="button" id="cancel-spot-clear">Cancel</button>
+            <button type="button" id="confirm-spot-clear">🗑 Clear History</button>
+        </div>
+    </div>
+</dialog>
+{% endblock %}

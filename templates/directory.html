@@ -1,0 +1,393 @@
+{% extends 'base.html' %}
+
+{% block title %}PhishAware | Official Site Directory{% endblock %}
+
+{% block content %}
+<!-- ==========================================
+                 MODULE 2 — OFFICIAL SITE DIRECTORY
+                 ========================================== -->
+
+{% macro site_fields(s=none) %}
+    <label>Brand name</label>
+    <input
+        type="text"
+        name="brand"
+        maxlength="120"
+        placeholder="e.g. Maybank"
+        value="{{ s.brand if s else '' }}"
+        required
+    >
+
+    <label>Official domain</label>
+    <input
+        type="text"
+        name="domain"
+        maxlength="253"
+        placeholder="e.g. maybank2u.com.my"
+        value="{{ s.domain if s else '' }}"
+        required
+    >
+
+    <label>Category</label>
+    <select name="category" required>
+        {% for c in site_categories %}
+        <option value="{{ c }}" {% if s and s.category == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+    </select>
+
+    <label>Official contact <span class="optional-tag">(optional — phone, email or support page)</span></label>
+    <input
+        type="text"
+        name="contact"
+        maxlength="255"
+        value="{{ s.contact if s and s.contact else '' }}"
+    >
+{% endmacro %}
+
+            <section class="panel dashboard-section" id="site-directory">
+
+                <div class="panel-heading">
+                    <h3>
+                        <span class="green">▥</span>
+                        Official Site Directory
+                    </h3>
+                </div>
+
+                <p class="subtle dir-intro">
+                    A list of genuine websites for banks, e-wallets, delivery
+                    companies and government services. Before you log in,
+                    search the brand and compare the address with the one in
+                    your browser. Type the address yourself rather than
+                    clicking links in messages.
+                </p>
+
+                <!-- ADDRESS CHECKER -->
+                <div class="dir-checker">
+                    <label for="dir-check-input">Check a website address</label>
+                    <div class="dir-checker-row">
+                        <input
+                            type="text"
+                            id="dir-check-input"
+                            placeholder="Paste the address you are about to log in to..."
+                            autocomplete="off"
+                            spellcheck="false"
+                        >
+                        <button type="button" id="dir-check-btn">Check</button>
+                    </div>
+                    <div id="dir-check-result" class="dir-check-result" hidden></div>
+                </div>
+
+                <!-- ADMIN: ADD ENTRY -->
+                {% if current_user.is_authenticated and current_user.is_admin %}
+                <details class="community-create-toggle dir-toggle">
+                    <summary>＋ Add Official Site</summary>
+
+                    <div class="community-publish">
+                        <form
+                            method="POST"
+                            action="{{ url_for('add_official_site') }}"
+                            class="community-post-form"
+                        >
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                            {{ site_fields() }}
+
+                            <button type="submit" class="community-publish-btn">
+                                + Add to Directory
+                            </button>
+                        </form>
+                    </div>
+                </details>
+                {% endif %}
+
+                <!-- SEARCH AND FILTER -->
+                <div class="threat-search-controls dir-controls">
+                    <input
+                        type="search"
+                        id="dir-search"
+                        placeholder="⌕ Search brand or domain..."
+                        aria-label="Search the official site directory"
+                    >
+
+                    <select id="dir-category-filter" aria-label="Filter by category">
+                        <option value="ALL">All Categories</option>
+                        {% for c in site_categories %}
+                        <option value="{{ c }}">{{ c }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <p id="dir-count" class="threat-search-count"></p>
+
+                <p id="dir-no-results" class="community-posts-empty" hidden>
+                    No matching entries. The brand may not be listed yet —
+                    you can suggest it below.
+                </p>
+
+                <!-- APPROVED ENTRIES -->
+                {% if directory_entries %}
+
+                <div class="dir-list">
+
+                    {% for site in directory_entries %}
+
+                    <article
+                        class="dir-card"
+                        data-category="{{ site.category }}"
+                        data-brand="{{ site.brand }}"
+                        data-domain="{{ site.domain }}"
+                    >
+                        <div class="dir-card-top">
+                            <h4 class="dir-brand">{{ site.brand }}</h4>
+                            <span class="dir-category">{{ site.category }}</span>
+                        </div>
+
+                        <div class="dir-domain">{{ site.domain }}</div>
+
+                        {% if site.contact %}
+                        <div class="dir-contact">☎ {{ site.contact }}</div>
+                        {% endif %}
+
+                        {% if current_user.is_authenticated and current_user.is_admin %}
+                        <div class="dir-admin">
+
+                            <details class="community-edit-details">
+                                <summary class="community-edit-toggle">✎ Edit Entry</summary>
+
+                                <form
+                                    method="POST"
+                                    action="{{ url_for('edit_official_site', site_id=site.site_id) }}"
+                                    class="community-post-form community-edit-form"
+                                >
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                    {{ site_fields(site) }}
+
+                                    <button type="submit" class="community-publish-btn">
+                                        ✓ Save Changes
+                                    </button>
+                                </form>
+                            </details>
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('delete_official_site', site_id=site.site_id) }}"
+                                class="dir-delete-form"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                <button type="button" class="community-delete-btn dir-delete-trigger">
+                                    🗑 Delete Entry
+                                </button>
+                            </form>
+
+                        </div>
+                        {% endif %}
+                    </article>
+
+                                        {% endfor %}
+
+                </div>
+
+                <div class="show-more-wrap">
+                    <button type="button" id="dir-show-more" class="show-more-btn" hidden></button>
+                </div>
+
+                {% else %}
+
+                <p class="community-posts-empty">
+                    The directory is empty.
+                    {% if current_user.is_authenticated and current_user.is_admin %}
+                    Add the first official site above.
+                    {% else %}
+                    An administrator will add entries soon.
+                    {% endif %}
+                </p>
+
+                {% endif %}
+
+                <!-- SUGGEST A MISSING BRAND -->
+                <details class="community-create-toggle dir-toggle">
+                    <summary>＋ Suggest a Missing Brand</summary>
+
+                    <div class="community-publish">
+
+                        {% if current_user.is_authenticated %}
+
+                        <p class="subtle">
+                            Only suggest websites you are sure are genuine. An
+                            administrator reviews every suggestion before it
+                            appears in the directory.
+                        </p>
+
+                        <form
+                            method="POST"
+                            action="{{ url_for('suggest_official_site') }}"
+                            class="community-post-form"
+                        >
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                            {{ site_fields() }}
+
+                            <button type="submit" class="community-publish-btn">
+                                + Submit Suggestion
+                            </button>
+                        </form>
+
+                        {% else %}
+
+                        <p class="community-login-message">
+                            <a href="{{ url_for('login') }}">Login</a>
+                            or
+                            <a href="{{ url_for('register') }}">Sign Up</a>
+                            to suggest a missing brand.
+                        </p>
+
+                        {% endif %}
+
+                    </div>
+                </details>
+
+                <!-- PENDING SUGGESTIONS -->
+                {% if current_user.is_authenticated and directory_pending %}
+
+                <div class="dir-pending">
+
+                    <h4>
+                        {% if current_user.is_admin %}
+                        ⏳ Pending Suggestions ({{ directory_pending|length }})
+                        {% else %}
+                        ⏳ My Pending Suggestions
+                        {% endif %}
+                    </h4>
+
+                    {% for site in directory_pending %}
+
+                    <article class="dir-card dir-card-pending">
+                        <div class="dir-card-top">
+                            <h4 class="dir-brand">{{ site.brand }}</h4>
+                            <span class="dir-category">{{ site.category }}</span>
+                            <span class="dir-pending-tag">Pending</span>
+                        </div>
+
+                        <div class="dir-domain">{{ site.domain }}</div>
+
+                        {% if site.contact %}
+                        <div class="dir-contact">☎ {{ site.contact }}</div>
+                        {% endif %}
+
+                        {% if current_user.is_admin %}
+
+                        <div class="dir-meta">
+                            Suggested by {{ site.suggested_by_name or 'a deleted user' }}
+                            · {{ site.created_at.strftime('%d %b %Y') }}
+                        </div>
+
+                        <div class="dir-admin">
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('approve_official_site', site_id=site.site_id) }}"
+                                class="dir-approve-form"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="threat-status-btn verify">
+                                    ✔ Approve
+                                </button>
+                            </form>
+
+                            <details class="community-edit-details">
+                                <summary class="community-edit-toggle">✎ Edit Before Approving</summary>
+
+                                <form
+                                    method="POST"
+                                    action="{{ url_for('edit_official_site', site_id=site.site_id) }}"
+                                    class="community-post-form community-edit-form"
+                                >
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                    {{ site_fields(site) }}
+
+                                    <button type="submit" class="community-publish-btn">
+                                        ✓ Save Changes
+                                    </button>
+                                </form>
+                            </details>
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('delete_official_site', site_id=site.site_id) }}"
+                                class="dir-delete-form"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                <button type="button" class="community-delete-btn dir-delete-trigger">
+                                    🗑 Reject &amp; Delete
+                                </button>
+                            </form>
+
+                        </div>
+
+                        {% else %}
+
+                        <div class="dir-admin">
+                            <form
+                                method="POST"
+                                action="{{ url_for('withdraw_official_site', site_id=site.site_id) }}"
+                                class="dir-delete-form"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                <button type="button" class="community-delete-btn dir-withdraw-trigger">
+                                    ↩ Withdraw Suggestion
+                                </button>
+                            </form>
+                        </div>
+
+                        {% endif %}
+                    </article>
+
+                    {% endfor %}
+
+                </div>
+
+                {% endif %}
+
+                <p class="subtle dir-disclaimer">
+                    A domain missing from this list does not mean a site is
+                    unsafe, and a match does not replace your own care: never
+                    share passwords or one-time codes with anyone who contacts
+                    you first.
+                </p>
+
+            </section>
+
+
+{% endblock %}
+
+{% block dialogs %}
+<!-- MODULE 2 — DIRECTORY: DELETE ENTRY -->
+<dialog id="dir-delete-dialog" class="threat-delete-dialog">
+    <div class="delete-dialog-content">
+        <h3>⚠ Delete This Entry?</h3>
+        <p>This removes the entry from the Official Site Directory.</p>
+        <p class="delete-warning">This action cannot be undone.</p>
+        <div class="delete-dialog-actions">
+            <button type="button" id="cancel-dir-delete">Cancel</button>
+            <button type="button" id="confirm-dir-delete">🗑 Delete Entry</button>
+        </div>
+    </div>
+</dialog>
+
+<!-- MODULE 2 — DIRECTORY: WITHDRAW SUGGESTION -->
+<dialog id="dir-withdraw-dialog" class="threat-delete-dialog">
+    <div class="delete-dialog-content">
+        <h3>↩ Withdraw Suggestion?</h3>
+        <p>Your pending suggestion will be removed. You can submit it again later.</p>
+        <div class="delete-dialog-actions">
+            <button type="button" id="cancel-dir-withdraw">Cancel</button>
+            <button type="button" id="confirm-dir-withdraw">↩ Withdraw</button>
+        </div>
+    </div>
+</dialog>
+{% endblock %}

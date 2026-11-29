@@ -1,0 +1,234 @@
+<!doctype html>
+
+<html lang="en">
+
+<head>
+
+    <meta charset="utf-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- CSRF protection for JavaScript requests -->
+
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    <title>{% block title %}PhishAware | Threat Intelligence{% endblock %}</title>
+
+    <link
+
+        rel="stylesheet"
+
+        href="{{ url_for('static', filename='css/style.css') }}"
+
+    >
+
+</head>
+
+<body>
+
+    <!-- TOP HEADER -->
+
+    <header class="top">
+
+        <a href="{{ url_for('home') }}" class="brand">
+
+            <span class="prompt">&gt;_</span>
+
+            PhishAware<span class="cursor">_</span>
+
+        </a>
+
+        <span class="tagline">
+
+            // UNDERGROUND THREAT INTELLIGENCE COMMUNITY
+
+        </span>
+
+        <span class="online">
+
+            <span class="dot"></span>
+
+            SYSTEM ONLINE
+
+        </span>
+
+        <span class="version">v0.1.0</span>
+
+    </header>
+
+    <div class="shell">
+
+        <!-- SIDEBAR -->
+
+        <aside class="sidebar">
+
+            <!-- LOGGED-IN USER -->
+            <div class="sidebar-user">
+                {% if current_user.is_authenticated %}
+                <div class="sidebar-user-name">
+                    ☺ {{ current_user.username }}
+                    {% if current_user.is_admin %}<span class="sidebar-admin-tag">ADMIN</span>{% endif %}
+                </div>
+                <div class="sidebar-user-id">User ID: #{{ current_user.id }}</div>
+                {% else %}
+                <div class="sidebar-user-name">☺ Guest</div>
+                <div class="sidebar-user-id">Not logged in</div>
+                {% endif %}
+            </div>
+
+            <!-- AUTHENTICATION BUTTONS -->
+
+            <div class="sidebar-auth">
+
+                {% if current_user.is_authenticated %}
+
+                    <!-- Show Logout when logged in -->
+
+                    <a
+                        href="{{ url_for('profile') }}"
+                        class="auth-btn login-btn"
+                    >
+                        ☺ &nbsp; My Profile
+                    </a>
+
+                    {% if current_user.is_admin %}
+                    <a
+                        href="{{ url_for('admin_users') }}"
+                        class="auth-btn register-btn"
+                    >
+                        ⚙ &nbsp; Manage Users
+                    </a>
+                    {% endif %}
+
+                    <form
+
+                        method="POST"
+
+                        action="{{ url_for('logout') }}"
+
+                    >
+
+                        <input
+
+                            type="hidden"
+
+                            name="csrf_token"
+
+                            value="{{ csrf_token() }}"
+
+                        >
+
+                        <button
+
+                            type="submit"
+
+                            class="auth-btn logout-btn"
+
+                        >
+
+                            ⏻ &nbsp; Logout
+
+                        </button>
+
+                    </form>
+
+                {% else %}
+
+                    <!-- Show Login and Sign Up for guests -->
+
+                    <a
+
+                        href="{{ url_for('login') }}"
+
+                        class="auth-btn login-btn"
+
+                    >
+
+                        ⇥ &nbsp; Login
+
+                    </a>
+
+                    <a
+
+                        href="{{ url_for('register') }}"
+
+                        class="auth-btn register-btn"
+
+                    >
+
+                        ✚ &nbsp; Sign Up
+
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+            <!-- MAIN NAVIGATION -->
+
+
+<nav aria-label="Main navigation">
+    {% set ep = request.endpoint %}
+    {% for endpoint, icon, label in [
+        ('home', '⌂', 'Dashboard & URL Scanner'),
+        ('threats_page', '▤', 'Threat Database'),
+        ('directory_page', '▥', 'Official Site Directory'),
+        ('community_page', '◉', 'Community & Incidents'),
+        ('learning_page', '▱', 'Cyber Learning'),
+        ('quiz_page', '☷', 'Security Quiz'),
+        ('spot_page', '🎣', 'Spot the Phish'),
+    ] %}
+    <a
+        href="{{ url_for(endpoint) }}"
+        class="{{ 'active' if ep == endpoint else '' }}"
+        {% if ep == endpoint %}aria-current="page"{% endif %}
+    >
+        <span class="nav-icon" aria-hidden="true">{{ icon }}</span>
+        <span class="nav-text">{{ label }}</span>
+    </a>
+    {% endfor %}
+</nav>
+
+
+
+            <!-- SIDEBAR FOOTER -->
+
+            <div class="sidebar-foot">
+
+                <span class="dot"></span>
+
+                LOCAL DEMO NODE
+
+                <br>
+
+                <small>NO LIVE THREAT FEED</small>
+
+            </div>
+
+        </aside>
+
+        <!-- MAIN DASHBOARD -->
+
+        <main id="dashboard">
+
+{% block content %}{% endblock %}
+
+            <footer>
+
+                PHISHAWARE // ACADEMIC PROTOTYPE
+
+                • Demo warnings are fictional
+
+                • Not a security verdict
+
+            </footer>
+
+        </main>
+    </div>
+
+    {% block dialogs %}{% endblock %}
+
+    <!-- JAVASCRIPT -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

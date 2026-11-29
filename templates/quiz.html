@@ -1,0 +1,436 @@
+{% extends 'base.html' %}
+
+{% block title %}PhishAware | Security Quiz{% endblock %}
+
+{% block content %}
+<!-- ==========================================
+     MODULE 8 — SECURITY QUIZ
+     ========================================== -->
+
+<section class="panel dashboard-section" id="security-quiz">
+
+    <div class="panel-header">
+        <h2>🧠 Security Quiz</h2>
+        <p>Test your cybersecurity knowledge and improve your awareness of online threats.</p>
+    </div>
+
+    <div class="quiz-container">
+
+
+<!-- MODULE 8 — ADMIN ADD QUIZ QUESTION -->
+
+{% if current_user.is_authenticated and current_user.is_admin %}
+
+<details class="quiz-create-toggle">
+
+    <summary>＋ Add Quiz Question</summary>
+
+    <form
+        action="{{ url_for('add_quiz_question') }}"
+        method="POST"
+        class="quiz-create-form"
+    >
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}"
+        >
+
+        <label for="quiz-question-text">Question</label>
+        <textarea
+            id="quiz-question-text"
+            name="question_text"
+            rows="3"
+            placeholder="Enter your cybersecurity question..."
+            required
+        ></textarea>
+
+        <p class="subtle quiz-option-hint">
+            Fill in at least two options. The correct answer must be one of
+            the options you fill in. Leave unused options empty.
+        </p>
+
+        <label for="quiz-option-a">Option A</label>
+        <input
+            id="quiz-option-a"
+            type="text"
+                        name="option_a"
+            maxlength="500"
+            placeholder="Enter option A (required)"
+        >
+
+        <label for="quiz-option-b">Option B</label>
+        <input
+            id="quiz-option-b"
+            type="text"
+                        name="option_b"
+            maxlength="500"
+            placeholder="Enter option B (required)"
+        >
+
+        <label for="quiz-option-c">Option C</label>
+        <input
+            id="quiz-option-c"
+            type="text"
+                        name="option_c"
+            maxlength="500"
+            placeholder="Enter option C (optional)"
+        >
+
+        <label for="quiz-option-d">Option D</label>
+        <input
+            id="quiz-option-d"
+            type="text"
+                        name="option_d"
+            maxlength="500"
+            placeholder="Enter option D (optional)"
+        >
+
+        <label for="quiz-correct-answer">Correct Answer</label>
+        <select
+            id="quiz-correct-answer"
+            name="correct_answer"
+            required
+        >
+            <option value="" disabled selected>
+                Select the correct answer
+            </option>
+            <option value="A">Option A</option>
+            <option value="B">Option B</option>
+            <option value="C">Option C</option>
+            <option value="D">Option D</option>
+        </select>
+
+        <label for="quiz-explanation">Answer Explanation</label>
+        <textarea
+            id="quiz-explanation"
+            name="explanation"
+            rows="4"
+            placeholder="Explain why this answer is correct..."
+            required
+        ></textarea>
+
+        <button type="submit" class="quiz-publish-btn">
+            ＋ Publish Question
+        </button>
+
+    </form>
+
+</details>
+
+{% endif %}
+
+
+        {% if quiz_questions %}
+
+        <div id="security-quiz-form">
+
+            {% for question in quiz_questions %}
+
+            <article class="quiz-question-card">
+
+                <div class="quiz-question-header">
+                    <span class="quiz-question-number">
+                        Question {{ loop.index }}
+                    </span>
+                </div>
+
+                <h3 class="quiz-question-text">
+                    {{ question.question_text }}
+                </h3>
+
+                <div class="quiz-options">
+
+                                        {% for letter, answer in [
+                        ('A', question.option_a),
+                        ('B', question.option_b),
+                        ('C', question.option_c),
+                        ('D', question.option_d)
+                    ] if answer %}
+                    <label class="quiz-option">
+                        <input
+                            type="radio"
+                            name="question_{{ question.question_id }}"
+                            value="{{ letter }}"
+                        >
+
+                        <span class="quiz-option-letter">
+                            {{ letter }}
+                        </span>
+
+                        <span class="quiz-option-text">
+                            {{ answer }}
+                        </span>
+                    </label>
+
+                    {% endfor %}
+
+                </div>
+
+
+<!-- MODULE 8 — ADMIN EDIT QUIZ QUESTION -->
+{% if current_user.is_authenticated and current_user.is_admin %}
+<div class="quiz-admin-actions">
+<details class="quiz-edit-toggle">
+    <summary>✎ Edit Question</summary>
+
+    <form
+        action="{{ url_for('edit_quiz_question', question_id=question.question_id) }}"
+        method="POST"
+        class="quiz-edit-form"
+    >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label>Question</label>
+        <textarea name="question_text" rows="3" required>{{ question.question_text }}</textarea>
+
+                <p class="subtle quiz-option-hint">
+            At least two options are needed; the correct answer must be filled in.
+        </p>
+
+        <label>Option A</label>
+        <input type="text" name="option_a" value="{{ question.option_a }}" maxlength="500">
+
+        <label>Option B</label>
+        <input type="text" name="option_b" value="{{ question.option_b }}" maxlength="500">
+
+        <label>Option C</label>
+        <input type="text" name="option_c" value="{{ question.option_c }}" maxlength="500">
+
+        <label>Option D</label>
+        <input type="text" name="option_d" value="{{ question.option_d }}" maxlength="500">
+
+        <label>Correct Answer</label>
+        <select name="correct_answer" required>
+            {% for letter in ['A', 'B', 'C', 'D'] %}
+            <option value="{{ letter }}" {% if question.correct_answer == letter %}selected{% endif %}>
+                Option {{ letter }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <label>Answer Explanation</label>
+        <textarea name="explanation" rows="4" required>{{ question.explanation }}</textarea>
+
+        <button type="submit" class="quiz-edit-save-btn">
+            Save Changes
+        </button>
+      </form>
+</details>
+
+
+<!-- MODULE 8 — ADMIN DELETE QUESTION -->
+
+<form
+    action="{{ url_for('delete_quiz_question', question_id=question.question_id) }}"
+    method="POST"
+    class="quiz-delete-form"
+>
+    <input
+        type="hidden"
+        name="csrf_token"
+        value="{{ csrf_token() }}"
+    >
+
+    <button type="submit" class="quiz-delete-btn">
+        🗑 Delete Question
+    </button>
+</form>
+
+</div> <!-- End quiz-admin-actions -->
+
+
+{% endif %}
+
+
+            </article>
+
+            {% endfor %}
+
+            <div class="quiz-submit-area">
+
+<button type="button" class="quiz-submit-btn" id="quiz-submit-btn">
+    Submit Quiz
+</button>
+
+<div id="quiz-results" class="quiz-results" hidden aria-live="polite"
+     data-user-name="{{ current_user.username if current_user.is_authenticated else '' }}"></div>
+
+
+<!-- MODULE 8 — MY QUIZ HISTORY -->
+{% if current_user.is_authenticated %}
+<div class="quiz-history-section">
+
+
+<!-- MODULE 8 — QUIZ PROGRESS SUMMARY -->
+
+<div class="quiz-progress-summary">
+
+    <div class="quiz-progress-card">
+        <div class="quiz-progress-icon">📝</div>
+        <div class="quiz-progress-label">Total Attempts</div>
+        <div class="quiz-progress-value">
+            {{ quiz_stats.total_attempts }}
+        </div>
+    </div>
+
+    <div class="quiz-progress-card">
+        <div class="quiz-progress-icon">🏆</div>
+        <div class="quiz-progress-label">Highest Score</div>
+        <div class="quiz-progress-value">
+            {{ quiz_stats.highest_percentage }}%
+        </div>
+    </div>
+
+    <div class="quiz-progress-card">
+        <div class="quiz-progress-icon">📈</div>
+        <div class="quiz-progress-label">Average Score</div>
+        <div class="quiz-progress-value">
+            {{ quiz_stats.average_percentage }}%
+        </div>
+    </div>
+
+</div>
+
+
+<!-- MODULE 8 — QUIZ PERFORMANCE CHART -->
+
+<div class="quiz-chart-section">
+
+    <div class="quiz-chart-header">
+        <h3>📈 Quiz Performance</h3>
+        <p>Track your scores across your 10 most recent quiz attempts.</p>
+    </div>
+
+    {% if quiz_chart_data %}
+    <div class="quiz-chart-wrapper">
+        <canvas id="quiz-performance-chart"></canvas>
+    </div>
+    {% else %}
+    <p class="quiz-history-empty">
+        Complete a quiz to see your performance chart.
+    </p>
+    {% endif %}
+
+</div>
+
+<script id="quiz-chart-data" type="application/json">
+    {{ quiz_chart_data | tojson }}
+</script>
+
+    <div class="quiz-history-header">
+        <h3>📊 My Quiz History</h3>
+        <p>Track your cybersecurity knowledge and quiz performance.</p>
+    </div>
+
+    {% if quiz_history %}
+    <div class="quiz-history-table-wrapper">
+        <table class="quiz-history-table">
+            <thead>
+                <tr>
+                    <th>Attempt</th>
+                    <th>Score</th>
+                    <th>Percentage</th>
+                    <th>Date Completed</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for attempt in quiz_history %}
+                <tr>
+                    <td>#{{ attempt.score_id }}</td>
+                    <td>{{ attempt.score }}/{{ attempt.total_questions }}</td>
+                    <td>
+                        <span class="quiz-history-percentage">
+                            {{ attempt.percentage }}%
+                        </span>
+                    </td>
+                    <td>
+                        {{ attempt.completed_at.strftime('%d %b %Y, %I:%M %p') }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% else %}
+    <p class="quiz-history-empty">
+        No quiz attempts recorded yet. Complete a quiz to start tracking your progress!
+    </p>
+    {% endif %}
+
+</div>
+{% endif %}
+
+
+
+            </div>
+
+        </div>
+
+        {% else %}
+
+        <div class="quiz-empty-state">
+            <p>🧠 No quiz questions are available yet.</p>
+            <p>New cybersecurity questions will appear here once an administrator publishes them.</p>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+
+
+
+{% endblock %}
+
+{% block dialogs %}
+<!-- MODULE 8 — DELETE QUIZ QUESTION CONFIRMATION -->
+
+<dialog id="quiz-delete-dialog" class="quiz-delete-dialog">
+
+    <div class="quiz-delete-dialog-content">
+
+        <h3>⚠ Delete Quiz Question?</h3>
+
+        <p>
+            Are you sure you want to delete this question?
+            This action cannot be undone.
+        </p>
+
+        <div class="quiz-delete-dialog-actions">
+
+            <button type="button" id="cancel-quiz-delete">
+                Cancel
+            </button>
+
+            <button type="button" id="confirm-quiz-delete">
+                Delete Question
+            </button>
+
+        </div>
+
+    </div>
+
+</dialog>
+
+<!-- MODULE 8 — UNANSWERED QUIZ WARNING -->
+
+<dialog id="quiz-unanswered-dialog" class="quiz-unanswered-dialog">
+    <div class="quiz-unanswered-content">
+        <h3>⚠ Incomplete Quiz</h3>
+
+        <p>
+            Please answer all questions before submitting your quiz.
+        </p>
+
+        <button type="button" id="quiz-unanswered-ok">
+            OK, Got It
+        </button>
+    </div>
+</dialog>
+{% endblock %}

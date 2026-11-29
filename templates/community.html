@@ -1,0 +1,581 @@
+{% extends 'base.html' %}
+
+{% block title %}PhishAware | Community & Incidents{% endblock %}
+
+{% block content %}
+<!-- ==========================================
+     MODULE 3 — COMMUNITY & INCIDENT REPORTS
+     (Community Feed and Incident Reports merged into one feed)
+     ========================================== -->
+
+<section class="panel dashboard-section" id="community">
+
+    <div class="panel-heading">
+        <h3>
+            <span class="green">◉</span>
+            Community &amp; Incident Reports
+        </h3>
+    </div>
+
+    <p class="subtle community-intro">
+        Warn others about phishing and scams, share security tips, or
+        tell the community about an incident you experienced.
+    </p>
+
+    <details class="community-create-toggle">
+        <summary>＋ Create a Post</summary>
+
+        <div class="community-publish">
+
+            <h3>✦ Share with the Community</h3>
+
+            {% if current_user.is_authenticated %}
+
+            <form
+                method="POST"
+                action="{{ url_for('add_community_post') }}"
+                class="community-post-form"
+            >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <label for="community-post-title">Post Title</label>
+                <input
+                    type="text"
+                    id="community-post-title"
+                    name="title"
+                    placeholder="e.g. Fake bank login page circulating online"
+                    maxlength="200"
+                    required
+                >
+
+                <label for="community-post-category">Category</label>
+                <select
+                    id="community-post-category"
+                    name="category"
+                    class="post-category-select"
+                    required
+                >
+                    <option value="">Select a category</option>
+                    {% for category in post_categories %}
+                    <option value="{{ category }}">{{ category }}</option>
+                    {% endfor %}
+                </select>
+
+                <!-- Only shown when "I experienced an incident" is selected -->
+                <div class="incident-date-field" data-incident-category="{{ incident_category }}" hidden>
+                    <label for="community-incident-type">Incident Type</label>
+                    <select id="community-incident-type" name="incident_type" class="incident-type-select">
+                        <option value="">Select incident type</option>
+                        {% for kind in incident_types %}
+                        <option value="{{ kind }}">{{ kind }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="community-incident-date">
+                        Incident Date <span class="optional-tag">(optional)</span>
+                    </label>
+                    <input
+                        type="date"
+                        id="community-incident-date"
+                        name="incident_date"
+                        max="{{ now_date }}"
+                    >
+                </div>
+
+                <label for="community-post-link">
+                    Related Link <span class="optional-tag">(optional — e.g. the scam website)</span>
+                </label>
+                <input
+                    type="text"
+                    id="community-post-link"
+                    name="link_url"
+                    maxlength="2048"
+                    placeholder="https://..."
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+
+                <label for="community-post-content">Your Post</label>
+                <textarea
+                    id="community-post-content"
+                    name="content"
+                    rows="6"
+                    maxlength="10000"
+                    placeholder="Describe what happened, what to watch out for, or how others can stay safe..."
+                    required
+                ></textarea>
+
+                <label class="post-anon-label">
+                    <input type="checkbox" name="is_anonymous">
+                    <span>Post anonymously (your username will be hidden)</span>
+                </label>
+
+                <button type="submit" class="community-publish-btn">
+                    + Publish Post
+                </button>
+            </form>
+
+            {% else %}
+
+            <p class="community-login-message">
+                <a href="{{ url_for('login') }}">Login</a>
+                or
+                <a href="{{ url_for('register') }}">Sign Up</a>
+                to publish a post.
+            </p>
+
+            {% endif %}
+        </div>
+    </details>
+
+    <div class="incident-chart-panel">
+        <h3>📊 Incident Types per Month</h3>
+        <p class="subtle">
+            Incident posts from the last 6 months, grouped by type. Each
+            “This happened to me too” response counts as one more incident of
+            the same type, in the same month as the original post. Months
+            use the incident date when given, otherwise the posting date.
+        </p>
+
+        <div id="incident-chart" class="incident-chart"></div>
+
+        <script id="incident-chart-data" type="application/json">{{ incident_chart|tojson }}</script>
+    </div>
+
+    <div class="community-posts-feed">
+
+        <h3>✦ Latest Posts</h3>
+
+        {% if community_posts %}
+
+        {% for post in community_posts %}
+
+        {% set is_owner = current_user.is_authenticated and post.user_id == current_user.id|int %}
+
+        <article class="community-post-card">
+
+            <div class="community-post-header">
+
+                <span class="community-post-author">
+                    {% if post.is_anonymous %}
+                        🕶 Anonymous{% if is_owner %} (you){% endif %}
+                    {% else %}
+                        👤 {{ post.author or 'Unknown User' }}
+                    {% endif %}
+                </span>
+
+                <span class="community-post-category {% if post.category == incident_category %}incident-badge{% endif %}">
+                    {{ post.category }}
+                </span>
+
+            </div>
+
+            <h4 class="community-post-title">{{ post.title }}</h4>
+
+            {% if post.category == incident_category %}
+            <div class="incident-date-line">
+                {% if post.incident_type %}
+                <span class="incident-type-tag">{{ post.incident_type }}</span>
+                {% endif %}
+                {% if post.incident_date %}
+                📅 Incident date: {{ post.incident_date.strftime('%d %b %Y') }}
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <p class="community-post-content">{{ post.content }}</p>
+
+            {% if post.link_url %}
+            <div class="post-link-line">
+                🔗 Link mentioned:
+                <code>{{ post.link_url }}</code>
+                <a href="{{ url_for('home', url=post.link_url) }}" class="post-link-scan">
+                    Check it in the URL Scanner
+                </a>
+                <small>Shown as text on purpose — do not open suspicious links.</small>
+            </div>
+            {% endif %}
+
+            <div class="community-post-footer">
+                <span>
+                    🕒 {{ post.created_at.strftime('%d %b %Y, %I:%M %p') if post.created_at else '' }}
+                </span>
+
+                {% if post.category == incident_category %}
+                <button
+                    type="button"
+                    class="metoo-btn {% if post.me_too_by_me %}active{% endif %}"
+                    data-url="{{ url_for('toggle_me_too', post_id=post.post_id) }}"
+                    aria-pressed="{{ 'true' if post.me_too_by_me else 'false' }}"
+                    {% if not current_user.is_authenticated %}
+                    disabled title="Log in to use this button"
+                    {% elif is_owner %}
+                    disabled title="You cannot add this to your own incident"
+                    {% endif %}
+                >
+                    🙋 This happened to me too
+                    <span class="metoo-count">{{ post.me_too_count }}</span>
+                </button>
+                {% endif %}
+            </div>
+
+            <!-- EDIT / DELETE: only visible to the post owner -->
+            {% if is_owner %}
+            <div class="community-post-actions">
+
+                <details class="community-edit-details">
+                    <summary class="community-edit-toggle">✎ Edit My Post</summary>
+
+                    <form
+                        method="POST"
+                        action="{{ url_for('edit_community_post', post_id=post.post_id) }}"
+                        class="community-post-form community-edit-form"
+                    >
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        <label for="edit-title-{{ post.post_id }}">Post Title</label>
+                        <input
+                            type="text"
+                            id="edit-title-{{ post.post_id }}"
+                            name="title"
+                            value="{{ post.title }}"
+                            maxlength="200"
+                            required
+                        >
+
+                        <label for="edit-category-{{ post.post_id }}">Category</label>
+                        <select
+                            id="edit-category-{{ post.post_id }}"
+                            name="category"
+                            class="post-category-select"
+                            required
+                        >
+                            {% for category in post_categories %}
+                            <option
+                                value="{{ category }}"
+                                {% if post.category == category %}selected{% endif %}
+                            >{{ category }}</option>
+                            {% endfor %}
+                        </select>
+
+                        <div
+                            class="incident-date-field"
+                            data-incident-category="{{ incident_category }}"
+                            {% if post.category != incident_category %}hidden{% endif %}
+                        >
+                            <label for="edit-incident-type-{{ post.post_id }}">Incident Type</label>
+                            <select
+                                id="edit-incident-type-{{ post.post_id }}"
+                                name="incident_type"
+                                class="incident-type-select"
+                            >
+                                <option value="">Select incident type</option>
+                                {% for kind in incident_types %}
+                                <option
+                                    value="{{ kind }}"
+                                    {% if post.incident_type == kind %}selected{% endif %}
+                                >{{ kind }}</option>
+                                {% endfor %}
+                            </select>
+
+                            <label for="edit-incident-date-{{ post.post_id }}">
+                                Incident Date <span class="optional-tag">(optional)</span>
+                            </label>
+                            <input
+                                type="date"
+                                id="edit-incident-date-{{ post.post_id }}"
+                                name="incident_date"
+                                max="{{ now_date }}"
+                                value="{{ post.incident_date.strftime('%Y-%m-%d') if post.incident_date else '' }}"
+                            >
+                        </div>
+
+                        <label for="edit-link-{{ post.post_id }}">
+                            Related Link <span class="optional-tag">(optional)</span>
+                        </label>
+                        <input
+                            type="text"
+                            id="edit-link-{{ post.post_id }}"
+                            name="link_url"
+                            maxlength="2048"
+                            value="{{ post.link_url or '' }}"
+                            placeholder="https://..."
+                            autocomplete="off"
+                            spellcheck="false"
+                        >
+
+                        <label for="edit-content-{{ post.post_id }}">Your Post</label>
+                        <textarea
+                            id="edit-content-{{ post.post_id }}"
+                            name="content"
+                            rows="6"
+                            maxlength="10000"
+                            required
+                        >{{ post.content }}</textarea>
+
+                        <label class="post-anon-label">
+                            <input
+                                type="checkbox"
+                                name="is_anonymous"
+                                {% if post.is_anonymous %}checked{% endif %}
+                            >
+                            <span>Post anonymously (your username will be hidden)</span>
+                        </label>
+
+                        <button type="submit" class="community-publish-btn">
+                            ✓ Save Changes
+                        </button>
+                    </form>
+                
+                    <div class="post-delete-area">
+                        <form
+                    method="POST"
+                    action="{{ url_for('delete_community_post', post_id=post.post_id) }}"
+                    class="post-delete-form"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <button
+                        type="button"
+                        class="community-delete-btn community-delete-trigger"
+                    >
+                        🗑 Delete My Post
+                    </button>
+                </form>
+                    </div>
+                </details>
+
+                
+
+            </div>
+                        {% elif current_user.is_authenticated and current_user.is_admin %}
+            <!-- ADMIN: delete any user's post -->
+            <div class="community-post-actions">
+                <details class="community-edit-details">
+                    <summary class="community-edit-toggle">🛡 Admin actions</summary>
+                    <div class="post-delete-area">
+                        <form
+                    method="POST"
+                    action="{{ url_for('delete_community_post', post_id=post.post_id) }}"
+                    class="post-delete-form"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <button
+                        type="button"
+                        class="community-delete-btn community-delete-trigger"
+                    >
+                        🗑 Delete This Post (Admin)
+                    </button>
+                </form>
+                    </div>
+                </details>
+            </div>
+            {% endif %}
+
+            
+
+            <!-- COMMENTS (every post, including incident posts) -->
+            <details class="community-discussion-toggle">
+                <summary>
+                    💬 View Discussion &amp; Comments
+                </summary>
+
+                <div class="community-comment-section">
+
+                    <h4>💬 Discussion &amp; Comments</h4>
+
+                    <div class="community-comments-list">
+
+                        {% set post_comments = comments_by_post.get(post.post_id, []) %}
+
+                        {% if post_comments %}
+
+                        {% for comment in post_comments %}
+
+                        <div class="community-comment-card">
+
+                            <div class="community-comment-header">
+                                <span class="community-comment-author">
+                                    {{ comment.author or 'Unknown User' }}
+                                </span>
+                                <span class="community-comment-date">
+                                    {{ comment.created_at.strftime('%d %b %Y, %I:%M %p') }}
+                                </span>
+                            </div>
+
+                            <p class="community-comment-text">{{ comment.content }}</p>
+
+                            {% if current_user.is_authenticated and comment.user_id == current_user.id|int %}
+                            <div class="community-comment-actions">
+
+                                <details class="community-comment-edit">
+                                    <summary>✎ Edit My Comment</summary>
+
+                                    <form
+                                        action="{{ url_for('edit_community_comment', comment_id=comment.comment_id) }}"
+                                        method="POST"
+                                        class="community-comment-edit-form"
+                                    >
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                        <textarea
+                                            name="content"
+                                            maxlength="2000"
+                                            rows="3"
+                                            required
+                                        >{{ comment.content }}</textarea>
+
+                                        <button type="submit">Save Changes</button>
+                                    </form>
+                                </details>
+
+                                <form
+                                    action="{{ url_for('delete_community_comment', comment_id=comment.comment_id) }}"
+                                    method="POST"
+                                    class="community-comment-delete-form"
+                                >
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                    <button type="submit" class="community-comment-delete-btn">
+                                        🗑 Delete My Comment
+                                    </button>
+                                </form>
+
+                            </div>
+                            {% elif current_user.is_authenticated and current_user.is_admin %}
+                            <div class="community-comment-actions">
+                                <form
+                                    action="{{ url_for('delete_community_comment', comment_id=comment.comment_id) }}"
+                                    method="POST"
+                                    class="community-comment-delete-form"
+                                >
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                    <button type="submit" class="community-comment-delete-btn">
+                                        🛡 Delete Comment (Admin)
+                                    </button>
+                                </form>
+                            </div>
+                            {% endif %}
+
+                        </div>
+
+                        {% endfor %}
+
+                        {% else %}
+
+                        <p class="community-no-comments">
+                            No comments yet. Be the first to join the discussion!
+                        </p>
+
+                        {% endif %}
+
+                    </div>
+
+                    {% if current_user.is_authenticated %}
+
+                    <form
+                        action="{{ url_for('add_community_comment', post_id=post.post_id) }}"
+                        method="POST"
+                        class="community-comment-form"
+                    >
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        <textarea
+                            name="content"
+                            placeholder="Write your comment..."
+                            maxlength="2000"
+                            rows="3"
+                            required
+                        ></textarea>
+
+                        <button type="submit">Post Comment</button>
+                    </form>
+
+                    {% else %}
+
+                    <p class="subtle">
+                        <a href="{{ url_for('login') }}">Login</a>
+                        or
+                        <a href="{{ url_for('register') }}">Sign Up</a>
+                        to join the discussion.
+                    </p>
+
+                    {% endif %}
+
+                </div>
+            </details>
+
+        </article>
+
+        {% endfor %}
+
+        {% else %}
+
+        <p class="community-posts-empty">
+            No posts yet. Be the first to share a warning or an experience!
+        </p>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+
+{% endblock %}
+
+{% block dialogs %}
+<!-- MODULE 3 — DELETE COMMUNITY POST DIALOG -->
+
+<dialog id="community-delete-dialog" class="community-delete-dialog">
+    <div class="community-delete-dialog-content">
+        <h3>⚠ Delete Community Post?</h3>
+
+        <p>Are you sure you want to delete this post?</p>
+
+        <p class="community-delete-warning">
+            This action cannot be undone.
+        </p>
+
+        <div class="community-delete-dialog-actions">
+            <button type="button" id="cancel-community-delete">
+                Cancel
+            </button>
+
+            <button type="button" id="confirm-community-delete">
+                🗑 Delete Post
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<!-- MODULE 4 — DELETE COMMENT CONFIRMATION -->
+<dialog id="comment-delete-dialog" class="comment-delete-dialog">
+
+    <div class="comment-delete-dialog-content">
+
+        <h3>⚠ Delete Comment?</h3>
+
+        <p>
+            Are you sure you want to delete this comment?
+            This action cannot be undone.
+        </p>
+
+        <div class="comment-delete-dialog-actions">
+
+            <button type="button" id="cancel-comment-delete">
+                Cancel
+            </button>
+
+            <button type="button" id="confirm-comment-delete">
+                Delete Comment
+            </button>
+
+        </div>
+
+    </div>
+
+</dialog>
+{% endblock %}

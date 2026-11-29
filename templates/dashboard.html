@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+
+{% block title %}PhishAware | Dashboard & URL Scanner{% endblock %}
+
+{% block content %}
+            <!-- HERO SECTION -->
+
+            <section class="hero">
+
+                <div class="hero-text">
+
+                    <div class="corner">┌</div>
+
+                    <div class="eyebrow">
+
+                        [ ACCESS GRANTED // COMMUNITY NODE ]
+
+                    </div>
+
+                    <h1>
+
+                        <span>&gt;</span>
+
+                        PHISHAWARE<span class="cursor">_</span>
+
+                    </h1>
+
+                    <h2>Scan. Report. Share. Protect.</h2>
+
+                    <p>
+
+                        A community-driven platform for identifying
+
+                        and discussing potential phishing threats.
+
+                    </p>
+
+                    <div class="corner bottom">└</div>
+
+                </div>
+
+                <div class="ghost" aria-hidden="true">
+
+                    <pre>
+
+0101011010
+
+  ░▓████▓░
+
+ ░████████░
+
+ ▓██░  ░██▓
+
+ ▓██░  ░██▓
+
+  ░▓████▓░
+
+  00110110</pre>
+
+                </div>
+
+            </section>
+
+            <!-- URL SCANNER -->
+
+            <section class="scanner panel" id="scanner">
+
+                <div class="scanner-header">
+
+                    <h3>
+
+                        <span>&gt;</span> Scan a Suspicious URL
+
+                    </h3>
+
+                    <a href="{{ url_for('scan_history') }}" class="scan-history-btn">
+
+                        ▤ View Scan History
+
+                    </a>
+
+                </div>
+
+                <form id="scan-form">
+
+                    <label class="sr-only" for="url">
+
+                        URL to scan
+
+                    </label>
+
+                    <input
+
+                        id="url"
+
+                        name="url"
+
+                        type="text"
+
+                        placeholder="Enter a URL (e.g. https://example.com)"
+
+                        maxlength="2048"
+
+                        required
+
+                    >
+
+                    <button type="submit" id="scan-btn">
+
+                        &gt; Analyze
+
+                    </button>
+
+                </form>
+
+                <p class="subtle">
+
+                    Offline URL-pattern analysis only.
+
+                    No website is visited.
+
+                </p>
+
+                <!-- QR CODE SCANNING (photo upload only) -->
+                <div class="qr-tools">
+                    <span class="qr-label">Or scan a QR code:</span>
+
+                    <button type="button" id="qr-upload-btn" class="qr-btn">
+                        🖼 Upload QR Photo
+                    </button>
+
+                    <input type="file" id="qr-file" accept="image/*" hidden>
+                </div>
+
+                <p id="qr-status" class="qr-status" aria-live="polite" hidden></p>
+
+                <p class="subtle">
+                    The QR photo is read inside your browser and is never
+                    uploaded. Only the web address found inside is analyzed.
+                </p>
+
+                <div
+
+                    id="scan-result"
+
+                    class="scan-result"
+
+                    aria-live="polite"
+
+                    hidden
+
+                ></div>
+
+            </section>
+
+
+<!-- SYSTEM STATUS -->
+
+<section class="panel roadmap dashboard-section" id="roadmap">
+
+    <div class="panel-heading">
+        <h3>
+            <span class="green">⌁</span>
+            System Status
+        </h3>
+    </div>
+
+    <div class="system-status-content">
+
+        <div class="system-status-row">
+            <span>Development Progress</span>
+            <span class="system-status-complete">
+                ✓ 8/8 Modules Complete
+            </span>
+        </div>
+
+        <div class="system-status-row">
+            <span>Application Mode</span>
+            <span class="system-status-active">
+                ● Local Prototype
+            </span>
+        </div>
+
+        <div class="system-status-row">
+            <span>Threat Intelligence</span>
+            <span class="system-status-value">
+                Community Database
+            </span>
+        </div>
+
+        <div class="system-status-row">
+            <span>Database</span>
+            <span class="system-status-value">
+                MySQL
+            </span>
+        </div>
+
+        <p class="system-status-note">
+            PhishAware — Cybersecurity Awareness Platform
+        </p>
+
+    </div>
+
+</section>
+
+
+
+{% endblock %}
