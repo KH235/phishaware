@@ -15,108 +15,86 @@ const csrfToken = document.querySelector(
     'meta[name="csrf-token"]'
 )?.content;
 
-// ========================================
-// Sidebar Navigation
-// ========================================
-
-const navLinks = Array.from(
-    document.querySelectorAll('.sidebar nav a[href^="#"]')
-);
-
-const sections = navLinks
-    .map(link => {
-        const id = link.getAttribute("href").slice(1);
-
-        return {
-            link: link,
-            section: document.getElementById(id)
-        };
-    })
-    .filter(item => item.section !== null);
-
-let scrollLockUntil = 0;
-
-function setActiveLink(activeLink) {
-    navLinks.forEach(link => {
-        const isActive = link === activeLink;
-
-        link.classList.toggle("active", isActive);
-
-        if (isActive) {
-            link.setAttribute("aria-current", "location");
-        } else {
-            link.removeAttribute("aria-current");
-        }
-    });
-}
-
-// Highlight and scroll when clicking sidebar links
-sections.forEach(item => {
-    item.link.addEventListener("click", event => {
-        event.preventDefault();
-
-        setActiveLink(item.link);
-
-        scrollLockUntil = Date.now() + 900;
-
-        item.section.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-        });
-
-        history.replaceState(
-            null,
-            "",
-            "#" + item.section.id
-        );
-    });
-});
-
-// Update sidebar highlight during manual scrolling
-function updateSidebarOnScroll() {
-    if (Date.now() < scrollLockUntil) {
-        return;
-    }
-
-    const offset = 160;
-    let current = sections[0];
-
-    for (const item of sections) {
-        if (item.section.getBoundingClientRect().top <= offset) {
-            current = item;
-        }
-    }
-
-    if (current) {
-        setActiveLink(current.link);
-    }
-}
-
-window.addEventListener(
-    "scroll",
-    updateSidebarOnScroll,
-    { passive: true }
-);
-
-window.addEventListener(
-    "resize",
-    updateSidebarOnScroll
-);
-
-window.addEventListener(
-    "load",
-    updateSidebarOnScroll
-);
+// Sidebar links are normal page links; the active one is set by the server.
 
 // ========================================
 // Helper Functions
 // ========================================
+
+
+// Shows a limited number of items and reveals more with a "Show more" button.
+function createPager(items, button, pageSize) {
+    let matches = items.slice();
+    let limit = pageSize;
+
+    function render() {
+        const visible = new Set(matches.slice(0, limit));
+
+        items.forEach((item) => {
+            item.hidden = !visible.has(item);
+        });
+
+        if (!button) return;
+
+        const remaining = matches.length - limit;
+
+        if (remaining > 0) {
+            button.hidden = false;
+            button.textContent =
+                `Show more (${Math.min(pageSize, remaining)} of ${remaining} remaining)`;
+        } else {
+            button.hidden = true;
+        }
+    }
+
+    if (button) {
+        button.addEventListener("click", () => {
+            limit += pageSize;
+            render();
+        });
+    }
+
+    return {
+        // Call whenever the search or filters change.
+        setMatches(newMatches) {
+            matches = newMatches;
+            limit = pageSize;
+            render();
+        },
+    };
+}
+
+const LIST_PAGE_SIZE = 10;
 
 // Safely create HTML elements containing text
 function textEl(tag, text) {
     const node = document.createElement(tag);
     node.textContent = text;
     return node;
+}
+
+// A URL must look like https://example.com (a real domain or IP address).
+function isValidUrlInput(value) {
+    if (!value || /\s/.test(value)) return false;
+
+    let parsed;
+
+    try {
+        parsed = new URL(value.includes("://") ? value : "https://" + value);
+    } catch (error) {
+        return false;
+    }
+
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+
+    const host = parsed.hostname;
+
+    const isIPv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+    const isIPv6 = host.startsWith("[");
+    const isDomain =
+        /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])$/i.test(host);
+
+    return isIPv4 || isIPv6 || isDomain;
 }
 
 // Display scanner results
@@ -181,6 +159,18 @@ if (form && result && btn) {
         }
 
         const url = urlInput.value.trim();
+
+        if (!isValidUrlInput(url)) {
+            result.hidden = false;
+
+            const warning = textEl(
+                "p",
+                "Please enter a valid URL, for example https://example.com"
+            );
+            warning.style.color = "#ffcc44";
+            result.replaceChildren(warning);
+            return;
+        }
 
         result.hidden = false;
         result.replaceChildren(
@@ -288,46 +278,45 @@ if (form && result && btn) {
 const threatSearchInput = document.querySelector("#threat-search");
 const threatRiskFilter = document.querySelector("#threat-risk-filter");
 const threatStatusFilter = document.querySelector("#threat-status-filter");
-const threatCards = document.querySelectorAll(".threat-card");
+const threatCards = Array.from(document.querySelectorAll(".threat-card"));
 const threatSearchCount = document.querySelector("#threat-search-count");
 const threatNoResults = document.querySelector("#threat-no-results");
 
+const threatPager = threatCards.length
+    ? createPager(
+        threatCards,
+        document.querySelector("#threat-show-more"),
+        LIST_PAGE_SIZE
+    )
+    : null;
+
 function filterThreats() {
+    if (!threatSearchInput || !threatRiskFilter || !threatPager) return;
+
     const searchText = threatSearchInput.value.trim().toLowerCase();
     const selectedRisk = threatRiskFilter.value;
     const selectedStatus = threatStatusFilter ? threatStatusFilter.value : "ALL";
 
-    let visibleCount = 0;
+    const matches = threatCards.filter((card) => {
+        const matchesSearch = card.textContent.toLowerCase().includes(searchText);
+        const matchesRisk = selectedRisk === "ALL" || card.dataset.risk === selectedRisk;
+        const matchesStatus = selectedStatus === "ALL" || card.dataset.status === selectedStatus;
 
-    threatCards.forEach((card) => {
-        const cardText = card.textContent.toLowerCase();
-        const cardRisk = card.dataset.risk;
-
-        const matchesSearch = cardText.includes(searchText);
-        const matchesRisk =
-            selectedRisk === "ALL" || cardRisk === selectedRisk;
-
-        const matchesStatus =
-            selectedStatus === "ALL" || card.dataset.status === selectedStatus;
-
-        const shouldShow = matchesSearch && matchesRisk && matchesStatus;
-
-        card.hidden = !shouldShow;
-
-        if (shouldShow) {
-            visibleCount++;
-        }
+        return matchesSearch && matchesRisk && matchesStatus;
     });
 
-    threatSearchCount.textContent =
-        `${visibleCount} matching threat(s)`;
+    if (threatSearchCount) {
+        threatSearchCount.textContent = `${matches.length} matching threat(s)`;
+    }
 
     if (threatNoResults) {
-        threatNoResults.hidden = visibleCount !== 0;
+        threatNoResults.hidden = matches.length !== 0;
     }
+
+    threatPager.setMatches(matches);
 }
 
-if (threatSearchInput && threatRiskFilter) {
+if (threatSearchInput && threatRiskFilter && threatPager) {
     threatSearchInput.addEventListener("input", filterThreats);
     threatRiskFilter.addEventListener("change", filterThreats);
 
@@ -383,29 +372,32 @@ if (deleteDialog && cancelThreatDelete && confirmThreatDelete) {
     const countEl = document.getElementById("dir-count");
     const noResults = document.getElementById("dir-no-results");
 
-    // ---- Search and filter ----
+    // ---- Search, filter and "show more" ----
+    const dirPager = cards.length
+        ? createPager(cards, document.getElementById("dir-show-more"), LIST_PAGE_SIZE)
+        : null;
+
     function filterDirectory() {
-        if (!searchInput || !categoryFilter) return;
+        if (!searchInput || !categoryFilter || !dirPager) return;
 
         const text = searchInput.value.trim().toLowerCase();
         const category = categoryFilter.value;
-        let visible = 0;
 
-        cards.forEach((card) => {
+        const matches = cards.filter((card) => {
             const haystack = (
                 card.dataset.brand + " " + card.dataset.domain
             ).toLowerCase();
 
-            const show =
+            return (
                 haystack.includes(text) &&
-                (category === "ALL" || card.dataset.category === category);
-
-            card.hidden = !show;
-            if (show) visible++;
+                (category === "ALL" || card.dataset.category === category)
+            );
         });
 
-        if (countEl) countEl.textContent = `${visible} matching site(s)`;
-        if (noResults) noResults.hidden = visible !== 0 || cards.length === 0;
+        if (countEl) countEl.textContent = `${matches.length} matching site(s)`;
+        if (noResults) noResults.hidden = matches.length !== 0 || cards.length === 0;
+
+        dirPager.setMatches(matches);
     }
 
     if (searchInput && categoryFilter) {
@@ -1627,8 +1619,26 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
 // ==========================================
-// URL SCANNER — QR CODE SCANNING
-// Everything runs in the browser; images are never uploaded.
+// URL SCANNER — PREFILL FROM ?url=  (used by "Check it in the URL Scanner")
+// ==========================================
+
+(function () {
+    const input = document.getElementById("url");
+
+    if (!input) return;
+
+    const prefill = new URLSearchParams(window.location.search).get("url");
+
+    if (prefill) {
+        input.value = prefill.slice(0, 2048);
+        input.focus();
+    }
+})();
+
+
+// ==========================================
+// URL SCANNER — QR CODE PHOTO UPLOAD
+// Everything runs in the browser; the photo is never uploaded.
 // ==========================================
 
 (function () {
@@ -1636,13 +1646,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const urlInput = document.getElementById("url");
     const uploadBtn = document.getElementById("qr-upload-btn");
     const fileInput = document.getElementById("qr-file");
-    const cameraBtn = document.getElementById("qr-camera-btn");
-    const stopBtn = document.getElementById("qr-camera-stop");
-    const panel = document.getElementById("qr-camera-panel");
-    const video = document.getElementById("qr-video");
     const statusEl = document.getElementById("qr-status");
 
-    if (!scanForm || !urlInput || !uploadBtn || !fileInput || !cameraBtn) return;
+    if (!scanForm || !urlInput || !uploadBtn || !fileInput || !statusEl) return;
 
     const JSQR_SOURCES = [
         "https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js",
@@ -1651,9 +1657,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let jsQRPromise = null;
     let nativeDetector = null;
-    let stream = null;
-    let timer = null;
-    let busy = false;
 
     if ("BarcodeDetector" in window) {
         try {
@@ -1678,7 +1681,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             function next() {
                 if (index >= JSQR_SOURCES.length) {
-                    reject(new Error("QR reader could not be loaded."));
+                    reject(new Error("The QR reader could not be loaded. Check your connection and try again."));
                     return;
                 }
 
@@ -1715,14 +1718,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         }
 
-        let jsQR;
-
-        try {
-            jsQR = await loadJsQR();
-        } catch (error) {
-            throw error;
-        }
-
+        const jsQR = await loadJsQR();
         const context = canvas.getContext("2d", { willReadFrequently: true });
         const image = context.getImageData(0, 0, canvas.width, canvas.height);
         const code = jsQR(image.data, image.width, image.height, {
@@ -1750,11 +1746,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        const looksLikeUrl =
-            /^https?:\/\//i.test(value) ||
-            /^[a-z0-9-]+(\.[a-z0-9-]+)+\.?([:\/?#]|$)/i.test(value);
-
-        if (!looksLikeUrl || value.length > 2048) {
+        if (!isValidUrlInput(value) || value.length > 2048) {
             const preview = value.length > 80 ? value.slice(0, 80) + "…" : value;
             setStatus(
                 "This QR code does not contain a web address, so nothing was scanned. It contains: " + preview,
@@ -1763,7 +1755,6 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        stopCamera();
         urlInput.value = value;
         setStatus("QR code found: " + value + " — analyzing it now…", "good");
 
@@ -1774,7 +1765,6 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // ---- Upload a photo ----
     uploadBtn.addEventListener("click", function () {
         fileInput.click();
     });
@@ -1824,105 +1814,5 @@ document.addEventListener("DOMContentLoaded", function () {
         } finally {
             URL.revokeObjectURL(objectUrl);
         }
-    });
-
-    // ---- Live camera ----
-    function stopCamera() {
-        if (timer) {
-            clearTimeout(timer);
-            timer = null;
-        }
-
-        if (stream) {
-            stream.getTracks().forEach(function (track) { track.stop(); });
-            stream = null;
-        }
-
-        if (video) video.srcObject = null;
-        if (panel) panel.hidden = true;
-    }
-
-    async function tick() {
-        if (!stream || busy) return;
-
-        busy = true;
-
-        try {
-            if (video.readyState >= 2 && video.videoWidth) {
-                const canvas = drawScaled(video, video.videoWidth, video.videoHeight, 720);
-                const found = await decodeCanvas(canvas);
-
-                if (found) {
-                    handleQrText(found);
-                    busy = false;
-                    return;
-                }
-            }
-        } catch (error) {
-            setStatus(error.message || "Could not read the camera image.", "warn");
-            stopCamera();
-            busy = false;
-            return;
-        }
-
-        busy = false;
-
-        if (stream) {
-            timer = setTimeout(tick, 200);
-        }
-    }
-
-    cameraBtn.addEventListener("click", async function () {
-        if (stream) return;
-
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            setStatus(
-                "The camera is not available here. Use “Upload QR Photo” instead (the camera needs a secure https page).",
-                "warn"
-            );
-            return;
-        }
-
-        try {
-            setStatus("Starting camera…");
-
-            stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: "environment" } },
-                audio: false,
-            });
-
-            video.srcObject = stream;
-            await video.play();
-
-            panel.hidden = false;
-            setStatus("Camera on — point it at a QR code.");
-
-            if (!nativeDetector) {
-                await loadJsQR();
-            }
-
-            tick();
-        } catch (error) {
-            stopCamera();
-
-            setStatus(
-                error && error.name === "NotAllowedError"
-                    ? "Camera permission was denied. Allow camera access in your browser, or upload a photo instead."
-                    : "Could not start the camera. You can upload a photo of the QR code instead.",
-                "warn"
-            );
-        }
-    });
-
-    if (stopBtn) {
-        stopBtn.addEventListener("click", function () {
-            stopCamera();
-            setStatus("Camera stopped.");
-        });
-    }
-
-    window.addEventListener("pagehide", stopCamera);
-    document.addEventListener("visibilitychange", function () {
-        if (document.hidden) stopCamera();
     });
 })();
