@@ -4939,3 +4939,230 @@ body {
 #spot-the-phish .spot-practice-note {
     margin: 0 20px 14px;
 }
+
+
+/* ==========================================
+   SIDEBAR — USER CHIP, WRAPPING NAV, WIDER COLUMN
+   ========================================== */
+
+@media (min-width: 761px) {
+    .shell {
+        grid-template-columns: 285px minmax(0, 1fr);
+    }
+}
+
+.sidebar {
+    justify-content: flex-start;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.sidebar-foot {
+    margin-top: auto;
+}
+
+.sidebar-user {
+    margin: 0 16px 12px;
+    padding: 12px 14px;
+    background: rgba(149, 98, 217, 0.08);
+    border: 1px solid #39224e;
+    border-radius: 8px;
+}
+
+.sidebar-user-name {
+    color: #e9e8ee;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.sidebar-user-id {
+    margin-top: 3px;
+    color: #39e6a0;
+    font-size: 12px;
+}
+
+.sidebar-admin-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border: 1px solid #ff596d;
+    border-radius: 10px;
+    color: #ff6878;
+    font-size: 10px;
+    vertical-align: middle;
+}
+
+.sidebar nav a,
+.sidebar nav a:hover,
+.sidebar nav a.active {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px 12px 18px;
+    border-left: 3px solid transparent;
+    line-height: 1.35;
+    text-indent: 0;
+    white-space: normal;
+}
+
+.sidebar nav a:hover,
+.sidebar nav a.active {
+    border-left-color: #a66bff;
+}
+
+.nav-icon {
+    flex: 0 0 22px;
+    text-align: center;
+}
+
+.nav-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+    .sidebar nav a,
+    .sidebar nav a:hover,
+    .sidebar nav a.active {
+        white-space: nowrap;
+        padding: 10px 12px;
+    }
+
+    .sidebar-user {
+        margin: 0 0 8px;
+    }
+}
+
+
+/* ==========================================
+   "SHOW MORE" BUTTONS (threats + directory)
+   ========================================== */
+
+.show-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 4px 20px 24px;
+}
+
+.show-more-btn[hidden] {
+    display: none !important;
+}
+
+.show-more-btn {
+    padding: 12px 26px;
+    background: rgba(160, 110, 255, 0.12);
+    color: #c59bff;
+    border: 1px solid #a66eff;
+    border-radius: 8px;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.show-more-btn:hover {
+    background: rgba(160, 110, 255, 0.28);
+}
+
+
+/* ==========================================
+   DELETE BUTTONS — FIX FOR STACKING AT TOP RIGHT
+   (these forms must not be absolutely positioned)
+   ========================================== */
+
+.dir-delete-form,
+.inline-delete-form,
+.post-delete-form {
+    position: static;
+    margin: 12px 0 0;
+}
+
+.post-delete-area {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed #344253;
+}
+
+.community-post-actions {
+    min-height: 0;
+}
+
+.threat-admin-actions {
+    min-height: 52px;
+}
+
+
+/* ==========================================
+   PRACTICE MODE TOGGLE (Spot the Phish)
+   ========================================== */
+
+.practice-toggle {
+    margin: 0 20px 24px;
+    border: 1px solid rgba(160, 110, 255, 0.35);
+    border-radius: 12px;
+    background: rgba(17, 22, 35, 0.75);
+    overflow: hidden;
+}
+
+.practice-toggle > summary {
+    padding: 16px 20px;
+    color: #c59bff;
+    font-family: Consolas, monospace;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    list-style: none;
+}
+
+.practice-toggle > summary::-webkit-details-marker {
+    display: none;
+}
+
+.practice-toggle[open] > summary {
+    border-bottom: 1px solid #30283c;
+}
+
+.practice-toggle .spot-list {
+    margin: 14px 20px 20px;
+}
+
+#spot-the-phish .practice-toggle .spot-practice-note {
+    margin: 14px 20px 8px;
+}
+
+
+/* ==========================================
+   POST LINK + QUIZ OPTION HINT
+   ========================================== */
+
+.post-link-line {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    background: #0b0f16;
+    border: 1px dashed #344253;
+    border-radius: 8px;
+    color: #aeb8c5;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.post-link-line code {
+    color: #ffd27a;
+    user-select: all;
+}
+
+.post-link-scan {
+    margin-left: 8px;
+    color: #00ff88;
+    text-decoration: underline;
+}
+
+.post-link-line small {
+    display: block;
+    margin-top: 4px;
+    color: #8f99a8;
+}
+
+.quiz-option-hint {
+    margin: 0 0 4px;
+}
