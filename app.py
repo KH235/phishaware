@@ -122,29 +122,15 @@ DEMO_REPORTS = [
 
 @app.get('/')
 def home():
+    # Dashboard + URL scanner (no database records needed).
+    return render_template('dashboard.html', reports=DEMO_REPORTS)
+
+
+@app.get('/threat-database')
+def threats_page():
     connection = None
     cursor = None
     threats = []
-    directory_entries = []
-    directory_pending = []
-    community_posts = []
-    comments_by_post = {}
-    spot_scenarios = []
-    spot_history = []
-    spot_last = {}
-    spot_stats = {"total": 0, "correct": 0, "accuracy": 0}
-    spot_daily = {"enabled": False}
-    spot_leaderboard = []
-    incident_chart = {"labels": [], "series": [], "total": 0}
-    cyber_lessons = []
-    quiz_questions = []
-    quiz_history = []
-    quiz_chart_data = []
-    quiz_stats = {
-    "total_attempts": 0,
-    "highest_percentage": 0,
-    "average_percentage": 0
-}
 
     try:
         connection = get_db_connection()
@@ -172,6 +158,32 @@ def home():
         )
 
         threats = cursor.fetchall()
+
+    except Error:
+        app.logger.exception("Failed to load threat records")
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    return render_template(
+        'threats.html',
+        threats=threats,
+    )
+
+
+@app.get('/official-sites')
+def directory_page():
+    connection = None
+    cursor = None
+    directory_entries = []
+    directory_pending = []
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
 
         # MODULE 2 — LOAD OFFICIAL SITE DIRECTORY
         # Everyone sees approved entries.
@@ -219,6 +231,35 @@ def home():
 
             directory_pending = cursor.fetchall()
 
+    except Error:
+        app.logger.exception("Failed to load official site directory")
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    return render_template(
+        'directory.html',
+        directory_entries=directory_entries,
+        directory_pending=directory_pending,
+        site_categories=SITE_CATEGORIES,
+    )
+
+
+@app.get('/community')
+def community_page():
+    connection = None
+    cursor = None
+    community_posts = []
+    comments_by_post = {}
+    incident_chart = {"labels": [], "series": [], "total": 0}
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
         # MODULE 3 — LOAD COMMUNITY POSTS
         cursor.execute(
             """
@@ -232,6 +273,7 @@ def home():
                 p.updated_at,
                 p.incident_date,
                 p.incident_type,
+                p.link_url,
                 p.is_anonymous,
                 CASE WHEN p.is_anonymous THEN NULL
                      ELSE u.username END AS author,
@@ -268,8 +310,13 @@ def home():
             SELECT
                 TO_CHAR(COALESCE(p.incident_date, p.created_at::date), 'YYYY-MM') AS month,
                 p.incident_type,
-                COUNT(*) AS total
+                SUM(1 + COALESCE(m.n, 0)) AS total
             FROM community_posts AS p
+            LEFT JOIN (
+                SELECT post_id, COUNT(*) AS n
+                FROM incident_me_too
+                GROUP BY post_id
+            ) AS m ON m.post_id = p.post_id
             WHERE p.category = %s
               AND COALESCE(p.incident_date, p.created_at::date) >= %s
             GROUP BY 1, 2
@@ -303,6 +350,41 @@ def home():
             post_id = comment["post_id"]
             comments_by_post.setdefault(post_id, []).append(comment)
 
+    except Error:
+        app.logger.exception("Failed to load community posts")
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    return render_template(
+        'community.html',
+        community_posts=community_posts,
+        comments_by_post=comments_by_post,
+        incident_chart=incident_chart,
+        incident_types=INCIDENT_TYPES,
+        post_categories=POST_CATEGORIES,
+        incident_category=INCIDENT_CATEGORY,
+        now_date=date.today().isoformat(),
+    )
+
+
+@app.get('/spot-the-phish')
+def spot_page():
+    connection = None
+    cursor = None
+    spot_scenarios = []
+    spot_history = []
+    spot_last = {}
+    spot_stats = {"total": 0, "correct": 0, "accuracy": 0}
+    spot_daily = {"enabled": False}
+    spot_leaderboard = []
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
 
         # ==========================================
         # MODULE 5 — LOAD SPOT THE PHISH SCENARIOS
@@ -550,6 +632,36 @@ def home():
             for row in cursor.fetchall()
         ]
 
+    except Error:
+        app.logger.exception("Failed to load Spot the Phish data")
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    return render_template(
+        'spot.html',
+        spot_scenarios=spot_scenarios,
+        spot_daily=spot_daily,
+        spot_leaderboard=spot_leaderboard,
+        spot_history=spot_history,
+        spot_last=spot_last,
+        spot_stats=spot_stats,
+    )
+
+
+@app.get('/cyber-learning')
+def learning_page():
+    connection = None
+    cursor = None
+    cyber_lessons = []
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
         # ==========================================
         # MODULE 7 — LOAD CYBER LEARNING LESSONS
         # ==========================================
@@ -571,6 +683,37 @@ def home():
 
         cyber_lessons = cursor.fetchall()
 
+    except Error:
+        app.logger.exception("Failed to load cyber lessons")
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    return render_template(
+        'learning.html',
+        cyber_lessons=cyber_lessons,
+    )
+
+
+@app.get('/security-quiz')
+def quiz_page():
+    connection = None
+    cursor = None
+    quiz_questions = []
+    quiz_history = []
+    quiz_chart_data = []
+    quiz_stats = {
+        "total_attempts": 0,
+        "highest_percentage": 0,
+        "average_percentage": 0,
+    }
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
 
         # ==========================================
         # MODULE 8 — LOAD SECURITY QUIZ QUESTIONS
@@ -686,45 +829,40 @@ def home():
                 if history_connection is not None and history_connection.is_connected():
                     history_connection.close()
 
-
-
-
     except Error:
-         app.logger.exception("Failed to load dashboard records")
+        app.logger.exception("Failed to load security quiz data")
     finally:
         if cursor is not None:
-             cursor.close()
+            cursor.close()
 
         if connection is not None and connection.is_connected():
-             connection.close()
+            connection.close()
 
     return render_template(
-          'index.html',
-           reports=DEMO_REPORTS,
-           threats=threats,
-           directory_entries=directory_entries,
-           directory_pending=directory_pending,
-           site_categories=SITE_CATEGORIES,
-           community_posts=community_posts,
-           comments_by_post=comments_by_post,
-           spot_scenarios=spot_scenarios,
-           spot_daily=spot_daily,
-           spot_leaderboard=spot_leaderboard,
-           incident_chart=incident_chart,
-           incident_types=INCIDENT_TYPES,
-           spot_history=spot_history,
-           spot_last=spot_last,
-           spot_stats=spot_stats,
-           now_date=date.today().isoformat(),
-           post_categories=POST_CATEGORIES,
-           incident_category=INCIDENT_CATEGORY,
-           cyber_lessons=cyber_lessons,
-           quiz_questions=quiz_questions,
-           quiz_history=quiz_history,
-           quiz_stats=quiz_stats,
-           quiz_chart_data=quiz_chart_data,
-        )
+        'quiz.html',
+        quiz_questions=quiz_questions,
+        quiz_history=quiz_history,
+        quiz_stats=quiz_stats,
+        quiz_chart_data=quiz_chart_data,
+    )
 
+
+SCAN_HOST_PATTERN = re.compile(
+    r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"[a-z](?:[a-z0-9-]{0,61}[a-z0-9])$",
+    re.IGNORECASE,
+)
+
+
+def is_valid_scan_host(host):
+    """True for an IP address or a dotted domain name such as example.com."""
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        pass
+
+    return bool(SCAN_HOST_PATTERN.match(host))
 
 
 @app.post('/api/scan')
@@ -746,8 +884,12 @@ def scan():
             raise ValueError()
         if host == 'localhost' or host.endswith('.local'):
             raise ValueError()
+        if not is_valid_scan_host(host):
+            raise ValueError()
     except (ValueError, TypeError):
-        return jsonify(error='Enter a valid public HTTP or HTTPS URL.'), 400
+        return jsonify(
+            error='Please enter a valid URL, for example https://example.com'
+        ), 400
 
     score, reasons = 0, []
 
@@ -1508,7 +1650,7 @@ def add_threat():
 
         connection.commit()
 
-        return redirect(url_for("home") + "#intel")
+        return redirect(url_for("threats_page"))
 
     except Error:
         if connection is not None:
@@ -1594,7 +1736,7 @@ def edit_threat(threat_id):
 
         connection.commit()
 
-        return redirect(url_for("home") + "#intel")
+        return redirect(url_for("threats_page"))
 
     except Error:
         if connection is not None:
@@ -1623,14 +1765,21 @@ def delete_threat(threat_id):
         connection = get_db_connection()
         cursor = connection.cursor()
 
-        cursor.execute(
-            """
-            DELETE FROM threat_intelligence
-            WHERE threat_id = %s
-              AND reported_by = %s
-            """,
-            (threat_id, int(current_user.id)),
-        )
+        if current_user.is_admin:
+            # Administrators can delete any user's threat record.
+            cursor.execute(
+                "DELETE FROM threat_intelligence WHERE threat_id = %s",
+                (threat_id,),
+            )
+        else:
+            cursor.execute(
+                """
+                DELETE FROM threat_intelligence
+                WHERE threat_id = %s
+                  AND reported_by = %s
+                """,
+                (threat_id, int(current_user.id)),
+            )
 
         deleted_count = cursor.rowcount
         connection.commit()
@@ -1638,7 +1787,7 @@ def delete_threat(threat_id):
         if deleted_count == 0:
             return "Threat report not found or permission denied.", 404
 
-        return redirect(url_for("home") + "#intel")
+        return redirect(url_for("threats_page"))
 
     except Error:
         if connection is not None:
@@ -1688,7 +1837,7 @@ def set_threat_status(threat_id):
         if updated == 0:
             return "Threat report not found.", 404
 
-        return redirect(url_for("home") + "#intel")
+        return redirect(url_for("threats_page"))
 
     except Error:
         if connection is not None:
@@ -1773,8 +1922,7 @@ def read_site_form():
     }, None
 
 
-def run_site_write(sql, params, error_label, success_endpoint_hash="#site-directory",
-                   not_found_message=None):
+def run_site_write(sql, params, error_label, not_found_message=None):
     """
     Small helper used by the directory routes: run one write query,
     commit, and redirect back to the directory.
@@ -1792,7 +1940,7 @@ def run_site_write(sql, params, error_label, success_endpoint_hash="#site-direct
         if affected == 0 and not_found_message:
             return not_found_message, 404
 
-        return redirect(url_for("home") + success_endpoint_hash)
+        return redirect(url_for("directory_page"))
 
     except errors.UniqueViolation:
         if connection is not None:
@@ -2075,6 +2223,7 @@ def read_post_form():
     content = request.form.get("content", "").strip()
     incident_date_raw = request.form.get("incident_date", "").strip()
     incident_type = request.form.get("incident_type", "").strip()
+    link_url = request.form.get("link_url", "").strip()
     is_anonymous = request.form.get("is_anonymous") == "on"
 
     if not title or len(title) > 200:
@@ -2085,6 +2234,28 @@ def read_post_form():
 
     if not content or len(content) > 10000:
         return None, "Post content must contain between 1 and 10000 characters."
+
+    # Optional link: must be a real http(s) address when it is filled in.
+    if link_url:
+        if len(link_url) > 2048 or any(c.isspace() for c in link_url):
+            return None, "The link must be a single web address of up to 2048 characters."
+
+        try:
+            link_parts = urlsplit(link_url)
+            link_host = link_parts.hostname
+        except ValueError:
+            link_host = None
+            link_parts = None
+
+        if (
+            link_parts is None
+            or link_parts.scheme not in ("http", "https")
+            or not link_host
+            or not is_valid_scan_host(link_host)
+        ):
+            return None, "Please enter a valid link starting with http:// or https://"
+    else:
+        link_url = None
 
     incident_date = None
 
@@ -2111,6 +2282,7 @@ def read_post_form():
         "content": content,
         "incident_date": incident_date,
         "incident_type": incident_type,
+        "link_url": link_url,
         "is_anonymous": is_anonymous,
     }, None
 
@@ -2138,8 +2310,8 @@ def add_community_post():
             """
             INSERT INTO community_posts
                 (user_id, title, category, content,
-                 incident_date, incident_type, is_anonymous)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+                 incident_date, incident_type, link_url, is_anonymous)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 int(current_user.id),
@@ -2148,13 +2320,14 @@ def add_community_post():
                 data["content"],
                 data["incident_date"],
                 data["incident_type"],
+                data["link_url"],
                 data["is_anonymous"],
             ),
         )
 
         connection.commit()
 
-        return redirect(url_for("home") + "#community")
+        return redirect(url_for("community_page"))
 
     except Error:
         if connection is not None:
@@ -2199,6 +2372,7 @@ def edit_community_post(post_id):
                 content = %s,
                 incident_date = %s,
                 incident_type = %s,
+                link_url = %s,
                 is_anonymous = %s,
                 updated_at = NOW()
             WHERE post_id = %s AND user_id = %s
@@ -2209,6 +2383,7 @@ def edit_community_post(post_id):
                 data["content"],
                 data["incident_date"],
                 data["incident_type"],
+                data["link_url"],
                 data["is_anonymous"],
                 post_id,
                 int(current_user.id),
@@ -2221,7 +2396,7 @@ def edit_community_post(post_id):
         if updated == 0:
             return "Post not found or permission denied.", 404
 
-        return redirect(url_for("home") + "#community")
+        return redirect(url_for("community_page"))
 
     except Error:
         if connection is not None:
@@ -2252,30 +2427,27 @@ def delete_community_post(post_id):
         connection = get_db_connection()
         cursor = connection.cursor()
 
-        # Only the post owner can delete it.
-        cursor.execute(
-            """
-            SELECT post_id
-            FROM community_posts
-            WHERE post_id = %s AND user_id = %s
-            """,
-            (post_id, int(current_user.id)),
-        )
+        # The post owner can delete their post; administrators can delete any post.
+        if current_user.is_admin:
+            cursor.execute(
+                "DELETE FROM community_posts WHERE post_id = %s",
+                (post_id,),
+            )
+        else:
+            cursor.execute(
+                """
+                DELETE FROM community_posts
+                WHERE post_id = %s AND user_id = %s
+                """,
+                (post_id, int(current_user.id)),
+            )
 
-        if cursor.fetchone() is None:
+        if cursor.rowcount == 0:
             return "Post not found or permission denied.", 404
-
-        cursor.execute(
-            """
-            DELETE FROM community_posts
-            WHERE post_id = %s AND user_id = %s
-            """,
-            (post_id, int(current_user.id)),
-        )
 
         connection.commit()
 
-        return redirect(url_for("home") + "#community")
+        return redirect(url_for("community_page"))
 
     except Error:
         if connection is not None:
@@ -2340,7 +2512,7 @@ def add_community_comment(post_id):
 
         connection.commit()
 
-        return redirect(url_for("home") + "#community")
+        return redirect(url_for("community_page"))
 
     except Error:
         if connection is not None:
@@ -2404,7 +2576,7 @@ def edit_community_comment(comment_id):
 
         connection.commit()
 
-        return redirect(url_for("home") + "#community")
+        return redirect(url_for("community_page"))
 
     except Error:
         if connection is not None:
@@ -2450,21 +2622,21 @@ def delete_community_comment(comment_id):
         if comment is None:
             return "Comment not found.", 404
 
-        if int(comment["user_id"]) != int(current_user.id):
+        if (
+            int(comment["user_id"]) != int(current_user.id)
+            and not current_user.is_admin
+        ):
             return "You can only delete your own comments.", 403
 
-        # Delete only this comment.
+        # Delete only this comment (administrators may delete anyone's).
         cursor.execute(
-            """
-            DELETE FROM community_comments
-            WHERE comment_id = %s AND user_id = %s
-            """,
-            (comment_id, int(current_user.id)),
+            "DELETE FROM community_comments WHERE comment_id = %s",
+            (comment_id,),
         )
 
         connection.commit()
 
-        return redirect(url_for("home") + "#community")
+        return redirect(url_for("community_page"))
 
     except Error:
         if connection is not None:
@@ -2571,7 +2743,7 @@ def add_spot_scenario():
 
         connection.commit()
 
-        return redirect(url_for("home") + "#spot-the-phish")
+        return redirect(url_for("spot_page"))
 
     except Error:
         if connection is not None:
@@ -2639,7 +2811,7 @@ def edit_spot_scenario(scenario_id):
         if updated == 0:
             return "Scenario not found.", 404
 
-        return redirect(url_for("home") + "#spot-the-phish")
+        return redirect(url_for("spot_page"))
 
     except Error:
         if connection is not None:
@@ -2684,7 +2856,7 @@ def delete_spot_scenario(scenario_id):
         if deleted == 0:
             return "Scenario not found.", 404
 
-        return redirect(url_for("home") + "#spot-the-phish")
+        return redirect(url_for("spot_page"))
 
     except Error:
         if connection is not None:
@@ -2807,7 +2979,7 @@ def clear_spot_history():
 
         connection.commit()
 
-        return redirect(url_for("home") + "#spot-the-phish")
+        return redirect(url_for("spot_page"))
 
     except Error:
         if connection is not None:
@@ -2877,7 +3049,7 @@ def add_cyber_lesson():
 
         connection.commit()
 
-        return redirect(url_for("home") + "#cyber-learning")
+        return redirect(url_for("learning_page"))
 
     except Error:
         if connection is not None:
@@ -2948,7 +3120,7 @@ def edit_cyber_lesson(lesson_id):
 
         connection.commit()
 
-        return redirect(url_for("home") + "#cyber-learning")
+        return redirect(url_for("learning_page"))
 
     except Error:
         if connection is not None:
@@ -2998,7 +3170,7 @@ def delete_cyber_lesson(lesson_id):
 
         connection.commit()
 
-        return redirect(url_for("home") + "#cyber-learning")
+        return redirect(url_for("learning_page"))
 
     except Error:
         if connection is not None:
@@ -3016,6 +3188,52 @@ def delete_cyber_lesson(lesson_id):
 
 
 
+def read_quiz_form():
+    """
+    Validate the admin quiz form. Options may be left empty, but at least
+    two must be filled in and the correct answer must be one of them.
+    Returns (data, error).
+    """
+    question_text = request.form.get("question_text", "").strip()
+    correct_answer = request.form.get("correct_answer", "").strip().upper()
+    explanation = request.form.get("explanation", "").strip()
+
+    options = {
+        letter: request.form.get("option_" + letter.lower(), "").strip()
+        for letter in ("A", "B", "C", "D")
+    }
+
+    if not question_text:
+        return None, "Question text is required."
+
+    if any(len(text) > 500 for text in options.values()):
+        return None, "Each answer option must be 500 characters or fewer."
+
+    filled = [letter for letter, text in options.items() if text]
+
+    if len(filled) < 2:
+        return None, "Please fill in at least two answer options."
+
+    if correct_answer not in options:
+        return None, "Please select a valid correct answer."
+
+    if correct_answer not in filled:
+        return None, "The correct answer must be one of the options you filled in."
+
+    if not explanation:
+        return None, "An explanation is required."
+
+    return {
+        "question_text": question_text,
+        "option_a": options["A"],
+        "option_b": options["B"],
+        "option_c": options["C"],
+        "option_d": options["D"],
+        "correct_answer": correct_answer,
+        "explanation": explanation,
+    }, None
+
+
 # ==========================================
 # MODULE 8 — ADMIN ADD QUIZ QUESTION
 # ==========================================
@@ -3027,29 +3245,18 @@ def add_quiz_question():
     if not current_user.is_admin:
         return "Administrator access required.", 403
 
-    question_text = request.form.get("question_text", "").strip()
+    data, error = read_quiz_form()
 
-    option_a = request.form.get("option_a", "").strip()
-    option_b = request.form.get("option_b", "").strip()
-    option_c = request.form.get("option_c", "").strip()
-    option_d = request.form.get("option_d", "").strip()
+    if error:
+        return error, 400
 
-    correct_answer = request.form.get("correct_answer", "").strip().upper()
-    explanation = request.form.get("explanation", "").strip()
-
-    options = [option_a, option_b, option_c, option_d]
-
-    if not question_text:
-        return "Question text is required.", 400
-
-    if any(not option or len(option) > 500 for option in options):
-        return "Each answer option must contain between 1 and 500 characters.", 400
-
-    if correct_answer not in {"A", "B", "C", "D"}:
-        return "Please select a valid correct answer.", 400
-
-    if not explanation:
-        return "An explanation is required.", 400
+    question_text = data["question_text"]
+    option_a = data["option_a"]
+    option_b = data["option_b"]
+    option_c = data["option_c"]
+    option_d = data["option_d"]
+    correct_answer = data["correct_answer"]
+    explanation = data["explanation"]
 
     connection = None
     cursor = None
@@ -3084,7 +3291,7 @@ def add_quiz_question():
 
         connection.commit()
 
-        return redirect(url_for("home") + "#security-quiz")
+        return redirect(url_for("quiz_page"))
 
     except Error:
         if connection is not None:
@@ -3112,29 +3319,18 @@ def edit_quiz_question(question_id):
     if not current_user.is_admin:
         return "Administrator access required.", 403
 
-    question_text = request.form.get("question_text", "").strip()
+    data, error = read_quiz_form()
 
-    option_a = request.form.get("option_a", "").strip()
-    option_b = request.form.get("option_b", "").strip()
-    option_c = request.form.get("option_c", "").strip()
-    option_d = request.form.get("option_d", "").strip()
+    if error:
+        return error, 400
 
-    correct_answer = request.form.get("correct_answer", "").strip().upper()
-    explanation = request.form.get("explanation", "").strip()
-
-    options = [option_a, option_b, option_c, option_d]
-
-    if not question_text:
-        return "Question text is required.", 400
-
-    if any(not option or len(option) > 500 for option in options):
-        return "Each answer option must contain between 1 and 500 characters.", 400
-
-    if correct_answer not in {"A", "B", "C", "D"}:
-        return "Please select a valid correct answer.", 400
-
-    if not explanation:
-        return "An answer explanation is required.", 400
+    question_text = data["question_text"]
+    option_a = data["option_a"]
+    option_b = data["option_b"]
+    option_c = data["option_c"]
+    option_d = data["option_d"]
+    correct_answer = data["correct_answer"]
+    explanation = data["explanation"]
 
     connection = None
     cursor = None
@@ -3170,7 +3366,7 @@ def edit_quiz_question(question_id):
 
         connection.commit()
 
-        return redirect(url_for("home") + "#security-quiz")
+        return redirect(url_for("quiz_page"))
 
     except Error:
         if connection is not None:
@@ -3220,7 +3416,7 @@ def delete_quiz_question(question_id):
 
         connection.commit()
 
-        return redirect(url_for("home") + "#security-quiz")
+        return redirect(url_for("quiz_page"))
 
     except Error:
         if connection is not None:
