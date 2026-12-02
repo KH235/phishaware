@@ -3188,6 +3188,26 @@ def delete_cyber_lesson(lesson_id):
 
 
 
+def quiz_form_error_page(message):
+    """Friendly error page (with a way back) for rejected quiz forms."""
+    from markupsafe import escape
+
+    return (
+        "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Quiz question not saved</title>"
+        "<style>body{font-family:Arial,sans-serif;background:#0d1117;color:#e7eaf0;"
+        "display:flex;justify-content:center;padding:60px 20px}"
+        ".box{max-width:480px;background:#10151d;border:1px solid #ff596d;"
+        "border-radius:10px;padding:28px}h2{margin-top:0;color:#ff6878}"
+        "a{color:#00ff88;font-weight:bold}</style></head><body><div class='box'>"
+        "<h2>Quiz question not saved</h2>"
+        f"<p>{escape(message)}</p>"
+        f"<p><a href='{url_for('quiz_page')}'>&larr; Back to the quiz page</a></p>"
+        "</div></body></html>"
+    ), 400
+
+
 def read_quiz_form():
     """
     Validate the admin quiz form. Options may be left empty, but at least
@@ -3248,7 +3268,7 @@ def add_quiz_question():
     data, error = read_quiz_form()
 
     if error:
-        return error, 400
+        return quiz_form_error_page(error)
 
     question_text = data["question_text"]
     option_a = data["option_a"]
@@ -3322,7 +3342,7 @@ def edit_quiz_question(question_id):
     data, error = read_quiz_form()
 
     if error:
-        return error, 400
+        return quiz_form_error_page(error)
 
     question_text = data["question_text"]
     option_a = data["option_a"]
