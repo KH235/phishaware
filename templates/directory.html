@@ -152,7 +152,7 @@
                         <div class="dir-admin">
 
                             <details class="community-edit-details">
-                                <summary class="community-edit-toggle">✎ Edit Entry</summary>
+                                <summary class="community-edit-toggle">✎ Edit / Delete Entry</summary>
 
                                 <form
                                     method="POST"
@@ -167,12 +167,12 @@
                                         ✓ Save Changes
                                     </button>
                                 </form>
-                            </details>
-
-                            <form
+                            
+<div class="post-delete-area">
+<form
                                 method="POST"
                                 action="{{ url_for('delete_official_site', site_id=site.site_id) }}"
-                                class="dir-delete-form"
+                                class="post-delete-form"
                             >
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -180,6 +180,8 @@
                                     🗑 Delete Entry
                                 </button>
                             </form>
+</div>
+</details>
 
                         </div>
                         {% endif %}
@@ -297,7 +299,7 @@
                             </form>
 
                             <details class="community-edit-details">
-                                <summary class="community-edit-toggle">✎ Edit Before Approving</summary>
+                                <summary class="community-edit-toggle">✎ Edit / Reject Suggestion</summary>
 
                                 <form
                                     method="POST"
@@ -312,12 +314,12 @@
                                         ✓ Save Changes
                                     </button>
                                 </form>
-                            </details>
-
-                            <form
+                            
+<div class="post-delete-area">
+<form
                                 method="POST"
                                 action="{{ url_for('delete_official_site', site_id=site.site_id) }}"
-                                class="dir-delete-form"
+                                class="post-delete-form"
                             >
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -325,6 +327,8 @@
                                     🗑 Reject &amp; Delete
                                 </button>
                             </form>
+</div>
+</details>
 
                         </div>
 
