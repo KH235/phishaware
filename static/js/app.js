@@ -1526,25 +1526,27 @@ document.addEventListener("DOMContentLoaded", function () {
         return node;
     }
 
-    const width = 640;
-    const height = 280;
-    const pad = { top: 16, right: 12, bottom: 34, left: 34 };
+    // Grouped bars: every incident type gets its own bar beside the others.
+    const width = 520;
+    const height = 230;
+    const pad = { top: 16, right: 8, bottom: 30, left: 26 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
     const months = chart.labels.length;
-    const totals = chart.labels.map((_, i) =>
-        chart.series.reduce((sum, s) => sum + s.counts[i], 0)
-    );
+    const kinds = chart.series.length;
 
-    const maxTotal = Math.max(1, ...totals);
-    const step = maxTotal <= 5 ? 1 : Math.ceil(maxTotal / 5);
-    const top = Math.ceil(maxTotal / step) * step;
+    const maxValue = Math.max(
+        1,
+        ...chart.series.map((s) => Math.max(...s.counts))
+    );
+    const step = maxValue <= 5 ? 1 : Math.ceil(maxValue / 5);
+    const top = Math.ceil(maxValue / step) * step;
 
     const root = svg("svg", {
         viewBox: `0 0 ${width} ${height}`,
         role: "img",
-        "aria-label": "Stacked bar chart of incident types per month",
+        "aria-label": "Bar chart of incident types per month",
         class: "incident-chart-svg",
     });
 
@@ -1558,51 +1560,50 @@ document.addEventListener("DOMContentLoaded", function () {
         }));
 
         root.appendChild(svg("text", {
-            x: pad.left - 6, y: y + 4, "text-anchor": "end",
-            fill: "#8f99a8", "font-size": 11,
+            x: pad.left - 6, y: y + 3.5, "text-anchor": "end",
+            fill: "#8f99a8", "font-size": 10,
         }, String(value)));
     }
 
     const slot = plotW / months;
-    const barW = Math.min(54, slot * 0.6);
+    const barW = Math.min(16, (slot * 0.8) / kinds);
+    const groupW = barW * kinds;
 
     chart.labels.forEach((label, i) => {
-        const x = pad.left + slot * i + (slot - barW) / 2;
-        let yCursor = pad.top + plotH;
+        const groupX = pad.left + slot * i + (slot - groupW) / 2;
 
-        chart.series.forEach((series) => {
+        chart.series.forEach((series, k) => {
             const count = series.counts[i];
-            if (!count) return;
-
+            const x = groupX + k * barW;
             const h = (count / top) * plotH;
-            yCursor -= h;
+            const y = pad.top + plotH - h;
 
-            const rect = svg("rect", {
-                x, y: yCursor, width: barW, height: h,
-                fill: COLORS[series.type] || COLORS["Other"],
-                rx: 2,
-            });
+            if (count > 0) {
+                const rect = svg("rect", {
+                    x: x + 0.5, y, width: Math.max(1, barW - 1), height: h,
+                    fill: COLORS[series.type] || COLORS["Other"],
+                    rx: 2,
+                });
 
-            rect.appendChild(svg("title", {}, `${label} — ${series.type}: ${count}`));
-            root.appendChild(rect);
+                rect.appendChild(svg("title", {}, `${label} — ${series.type}: ${count}`));
+                root.appendChild(rect);
+
+                root.appendChild(svg("text", {
+                    x: x + barW / 2, y: y - 3, "text-anchor": "middle",
+                    fill: "#e7eaf0", "font-size": 9, "font-weight": "bold",
+                }, String(count)));
+            }
         });
 
-        if (totals[i]) {
-            root.appendChild(svg("text", {
-                x: x + barW / 2, y: yCursor - 5, "text-anchor": "middle",
-                fill: "#e7eaf0", "font-size": 11, "font-weight": "bold",
-            }, String(totals[i])));
-        }
-
         root.appendChild(svg("text", {
-            x: x + barW / 2, y: height - 12, "text-anchor": "middle",
-            fill: "#aeb8c5", "font-size": 11,
+            x: pad.left + slot * i + slot / 2, y: height - 10,
+            "text-anchor": "middle", fill: "#aeb8c5", "font-size": 10,
         }, label));
     });
 
     holder.appendChild(root);
 
-    // Legend
+    // Legend (one dot per incident type, like a standard bar chart)
     const legend = document.createElement("div");
     legend.className = "incident-chart-legend";
 
