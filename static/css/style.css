@@ -5166,3 +5166,29 @@ body {
 .quiz-option-hint {
     margin: 0 0 4px;
 }
+
+
+/* ==========================================
+   INCIDENT CHART — SMALLER, GROUPED BARS
+   ========================================== */
+
+.incident-chart-panel {
+    padding: 16px 18px;
+}
+
+.incident-chart {
+    max-width: 520px;
+    margin: 10px auto 0;
+}
+
+.incident-chart-legend {
+    justify-content: center;
+    gap: 16px;
+    margin-top: 6px;
+}
+
+.incident-chart-legend i {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+}
