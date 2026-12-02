@@ -1817,3 +1817,90 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     });
 })();
+
+
+
+// ==========================================
+// SECURITY QUIZ (ADMIN) — OPTION CHECKS BEFORE SUBMITTING
+// At least two options must be filled and the correct answer must be one
+// of them. The correct-answer list only offers options that are filled in.
+// ==========================================
+
+(function () {
+    const forms = Array.from(document.querySelectorAll("form")).filter(
+        (form) => form.querySelector('select[name="correct_answer"]')
+    );
+
+    if (!forms.length) return;
+
+    function filledLetters(form) {
+        return ["A", "B", "C", "D"].filter((letter) => {
+            const input = form.querySelector(`[name="option_${letter.toLowerCase()}"]`);
+            return input && input.value.trim() !== "";
+        });
+    }
+
+    function showError(form, message) {
+        let box = form.querySelector(".quiz-form-error");
+
+        if (!box) {
+            box = document.createElement("p");
+            box.className = "quiz-form-error";
+            box.setAttribute("role", "alert");
+
+            const submit = form.querySelector('button[type="submit"]');
+            submit.parentNode.insertBefore(box, submit);
+        }
+
+        box.textContent = message;
+    }
+
+    function clearError(form) {
+        const box = form.querySelector(".quiz-form-error");
+        if (box) box.remove();
+    }
+
+    function syncForm(form) {
+        const select = form.querySelector('select[name="correct_answer"]');
+        const filled = filledLetters(form);
+
+        Array.from(select.options).forEach((option) => {
+            if (option.value) option.disabled = !filled.includes(option.value);
+        });
+
+        // The chosen correct answer was emptied: pick another valid one.
+        if (select.value && !filled.includes(select.value)) {
+            const hasPlaceholder = Array.from(select.options).some((o) => !o.value);
+            select.value = hasPlaceholder ? "" : (filled[0] || select.value);
+        }
+    }
+
+    forms.forEach((form) => {
+        syncForm(form);
+
+        form.addEventListener("input", function () {
+            syncForm(form);
+            clearError(form);
+        });
+
+        form.addEventListener("change", function () {
+            clearError(form);
+        });
+
+        form.addEventListener("submit", function (event) {
+            const filled = filledLetters(form);
+            const select = form.querySelector('select[name="correct_answer"]');
+
+            if (filled.length < 2) {
+                event.preventDefault();
+                showError(form, "Please fill in at least two answer options.");
+                return;
+            }
+
+            if (!select.value || !filled.includes(select.value)) {
+                event.preventDefault();
+                showError(form, "Please choose a correct answer from the options you filled in.");
+            }
+        });
+    });
+})();
